@@ -84,6 +84,29 @@
 - 每格挂载的是 DSH 原生 `conversation.content` 工厂实例：消息流、工具调用行、审批、
   Chat/Trajectory 切换、composer 全是原生的，**可以直接打字**。
 
+### 点文件链接：就地预览
+
+窗格里点一个文件链接（`dsh-resource://file/…`），会在面板上方弹出居中预览层：
+Esc、右上角 ×、点遮罩都能关。内容按类型走最适合的渲染器——
+
+| 类型 | 渲染 |
+|:--|:--|
+| Markdown | 标题 / 列表 / 引用 / 围栏代码 / 链接，含 **GFM 表格**、任务列表、frontmatter 字段卡片、删除线与文档内相对图片；围栏代码按语言着色 |
+| 代码、纯文本 | 等宽 + 行号 + 语法着色（复用宿主 shiki 配色，深浅主题同步），长文件可「加载更多」 |
+| 图片 | 原图等比适配 |
+| PDF | Chromium 内置阅读器（翻页、缩放、下载都在） |
+| HTML | 无脚本沙箱，样式生效、脚本不执行 |
+| Word / Excel / PPT 等二进制 | 一句人话 + 「在原生界面打开」 |
+
+数据走宿主的 `remote.workspaceFiles`，和原生预览是**同一条端点**、同样按会话鉴权，
+插件不自己拼路径、不直接读盘。底栏「打开所在文件夹」调宿主的
+`remote.session.openWorkspacePath({ action: 'reveal' })`，在文件管理器里定位文件；
+需要原生整套能力（Office、超大文件）时，「在原生界面打开」会切回原生会话并把文件开进原生右栏标签页。
+
+> 原生右栏的预览组件没有对外导出，框架也只授权它的 owner 渲染
+> （`slot 'rightbar.session' is not declared by this entry's children`），
+> 所以这里是"用同一套数据、借浏览器原生渲染器"，不是把原生面板整块搬过来。
+
 ![工作区空态：进入时不自动占用窗格，由你从左侧挑选](./docs/02-workspace-empty.png)
 
 ![三栏原生会话并排：消息流、工具调用与 composer 都是 DSH 原生的](./docs/02-workspace.png)
@@ -283,6 +306,9 @@ connection.fetch.register({ path: '/api/session-matrix/overview', methods: ['GET
 - 子代理用量按会话独立统计，不并入父会话（脉络里选中主会话时，模块按子树汇总）。
 - 法定节假日按 2026 年国务院安排内置（节假日全天谷时，调休上班周末计峰时）。
 - 归档集合读自 `storages/workspace.json`；DSH 若调整该表结构，需同步修改读取逻辑。
+- 预览层只渲染文本、代码、Markdown、图片、PDF、HTML；Office 文档请走「在原生界面打开」。
+- 代码与围栏代码已按语言着色（与原生共用配色变量），但数学公式、Mermaid 与脚注仍按原文显示，需要渲染时请走原生预览。
+- 预览依赖宿主的 `remote.workspaceFiles`；该服务被裁掉的精简 profile 里，预览会给出可读提示而不是白屏。
 - macOS / Linux 未在真机验证。代码里没有平台分支，但"没写 `if`"不等于"测过"。
 
 ## 架构
