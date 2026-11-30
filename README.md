@@ -40,17 +40,17 @@
 
 ## 这个插件提供什么
 
-装完只多四样东西，不往你的对话流里插任何内容：
+装完只多一个入口：左侧面板多一行「会话矩阵工作台」，不往对话流里插任何内容。
 
-| 位置 | 你得到什么 |
+点进去是插件自己的界面：
+
+| 面板里 | 你得到什么 |
 |:--|:--|
-| **左侧面板列表** | 一行「会话矩阵工作台」，与「上下文洞察」「技能中心」同级 |
-| **面板顶部** | 两个标签：`工作区`（原生会话，默认两栏）· `智能体脉络`（主子 Agent 神经链路） |
-| **面板右上角** | 一个 **通用交接提示词** 按钮。旁边的小圆点在会话达到「注意」或「建议交接」时点亮 |
-| **会话里的文件路径** | 点一下就地预览——不用切去原生右栏，详见 [文件预览](#preview)（0.19.2 起） |
+| **顶部两个标签** | `工作区`（原生会话，默认两栏）· `智能体脉络`（主子 Agent 神经链路） |
+| **右上角** | 一个 **通用交接提示词** 按钮。旁边的小圆点在会话达到「注意」或「建议交接」时点亮 |
+| **会话里的文件路径** | 点一下就地预览，不用切去原生右栏（0.19.2 起，详见 [文件预览](#preview)） |
 
-点进左侧入口，你看到的是一个全景视图：多个会话并行推进、主子 Agent 的父子关系一目了然、
-每个会话离压缩还有多远，靠节点颜色一眼看穿。它不改 DSH 任何核心代码，只使用公开的 Cordis 服务与 slot 扩展点。
+面板里能同时看几个会话在跑、子代理挂在谁下面、谁快到压缩点。不改 DSH 核心代码，只用公开的 Cordis 服务与 slot 扩展点。
 
 ### 顶栏上的其他入口
 
@@ -90,10 +90,8 @@
 
 ### 点文件链接：就地预览
 
-> 这是 0.19.2 的能力（此前未正式发布的 0.19.1 内容一并包含在内）。
-> 上一个正式版是 0.19.0，**从 0.19.0 直接升级到 0.19.2 即可**，不需要中间版本。
-> 它相当于把原生客户端右侧文件侧边栏的「点开就看」体验搬进了会话窗格，
-> 但预览层是**只读**的——不是文件管理器，也不能在里头编辑文件。
+> 0.19.2 起可用。它相当于把原生客户端右侧文件侧边栏的「点开就看」搬进了会话窗格；
+> 预览层是**只读**的——不是文件管理器，也不能在里头编辑文件。
 
 窗格里点一个文件链接（`dsh-resource://file/…`），会在面板上方弹出居中预览层：
 Esc、右上角 ×、点遮罩都能关。内容按类型走最适合的渲染器——
@@ -151,7 +149,7 @@ Esc、右上角 ×、点遮罩都能关。内容按类型走最适合的渲染�
 
 ## 上下文监控
 
-压缩点照搬 `dsh-compaction-basic` 的算法，不是自己拍的百分比：
+压缩点按 DSH 官方公式算，不是自己拍的百分比：
 
 ```
 messageBudget  = contextWindow − reservedCompletionTokens   # 一次请求预留的输出
@@ -238,11 +236,10 @@ Agent Network，我们用同样的父子关系模型，但放在跨项目的全�
 | 费用 | 优先用投影的峰谷分桶；没有则**从会话日志重建**峰/谷（每条 `assistant/message` 带 `time` 和 `usage`） | 与装了它基本一致 |
 
 装它的收益是**费用更准**（能区分峰谷，等于把白天的 2× 算进去），以及 Context 页那种逐请求的深挖。
-两者可同时安装，互不冲突，人民币换算与峰时倍率一致，数字可以对账。
+两者可同时安装，互不冲突，人民币换算与峰时倍率一致。
 
-没装它时，费用不是拍脑袋估的：核心投影没有时间轴，但会话日志里有——每条 `assistant/message` 都带
-`time` 和 `usage`，插件按北京时间工作日 09:00–12:00、14:00–18:00 重新分桶。日志是逐次追加的 zstd 帧，
-解析按预算分摊到多次采集（默认每次 6 个文件 / 8MB），几分钟内收敛，之后按文件 mtime 缓存。
+没装它也能算：每条 `assistant/message` 都带 `time` 和 `usage`，插件按北京时间工作日
+09:00–12:00、14:00–18:00 自己分桶。首次解析要几分钟，之后按文件 mtime 缓存。
 
 `peakFactor`（默认 `1`）只在日志也读不出时兜底：`1.5` 表示假设一半用量在峰时，`2` 表示全峰时。
 
@@ -255,10 +252,9 @@ Agent Network，我们用同样的父子关系模型，但放在跨项目的全�
 
 名单遵循 [all-contributors](https://allcontributors.org/) 规范，见 `.all-contributorsrc`。
 
-`bowenliang123` 不是代码贡献者：**dsh-context** 是这个生态里上下文分析做得最深的插件，本项目的
-`contextTimeline` 字段形状、峰谷折算口径和面板信息组织都参照它定；没有它作为对照，这个插件的信息组织会差很多。
+`bowenliang123` 不是代码贡献者：`contextTimeline` 的字段形状、峰谷折算口径和面板信息组织都参照他的项目定。
 
-GitHub 右侧的 Contributors 只统计**提交作者**，所以不会出现 `bowenliang123`——这份名单是补那一块的。
+GitHub 右侧的 Contributors 只统计提交作者，所以不会出现他——这份名单是补那一块的。
 
 ---
 
@@ -282,8 +278,8 @@ dsh plugin --profile web update dsh-session-matrix@latest
 **源码安装**：把仓库路径写进 profile 的 `dependencies`（`link:`）与 `dsh.profile.bundles`，
 执行 `pnpm install` 后重启。
 
-> 插件免费、无遥测、无运行时依赖。如果它替你省下几次来回切换，[点个 Star](https://github.com/Wanqiu12345/dsh-session-matrix)
-> 就是最实在的支持——Star 多了，别的 DSH 用户才更容易在搜索里看见它。
+> 插件免费、无遥测、无运行时依赖。用着顺手的话，[点个 Star](https://github.com/Wanqiu12345/dsh-session-matrix)
+> 会让更多 DSH 用户在搜索里看到它。
 
 ## Requirements
 
@@ -351,11 +347,10 @@ npm pack --dry-run  # 约 20 个文件 / 129 KB
 <details>
 <summary><b>English</b></summary>
 
-**A panoramic console for multi-Agent sessions in DeepSeek Harness.** Watch two native
-conversation panes side by side by default (up to four) and track several sessions and subagents running in parallel without
-switching back and forth. A neural-link Agent graph draws `workbench → project → session → subagent`
-from real `parentSession` data, and a handoff protocol moves work to a fresh session before compaction
-drops the details.
+**A multi-Agent session console for DeepSeek Harness.** It adds one sidebar entry. Inside: two native
+conversation panes by default (up to four), an Agent graph drawn from real `parentSession` data,
+read-only inline preview for file links in a conversation (since 0.19.2), and a handoff protocol that
+moves work to a fresh session before compaction drops the details.
 
 ```bash
 dsh plugin --profile web add dsh-session-matrix
@@ -370,7 +365,7 @@ composer are native.
 header; node colour is distance to the compaction point; node size tracks cumulative usage. Selecting a
 node re-scopes three modules: prompt composition, cumulative usage and cost, and a per-session matrix.
 
-**Context** — the compaction point mirrors `dsh-compaction-basic`: `window − reserved output − 4096`,
+**Context** — the compaction point follows DSH's own formula: `window − reserved output − 4096`,
 which is 788,480 tokens (75.2%) for a 1,048,576 window with 256,000 reserved. The watch line sits at 80% of that point, the critical
 line at 92%. Occupancy uses the provider-reported prompt size, not a
 character estimate.
@@ -385,14 +380,9 @@ models.dev in USD at `1 CNY = 0.15 USD`.
 **Requirements** — DSH `>= 0.2.2-rc.1`, Node `^22.19` or `>= 24`, no runtime dependencies. Verified on
 Windows 11 with DSH `0.2.2-rc.x`; macOS and Linux are untested.
 
-**Relationship to dsh-context** — the deeper context-analysis plugin in this ecosystem and the main
-reference for this one. Its Fleet page draws the current agent family as an Agent Network; this plugin
-uses the same parent-child model across all projects. Both share the CNY conversion and peak-hour
-multiplier, so cost figures reconcile. Install both: use `dsh-context` to trace how a request was
-assembled, use this one to run several sessions and decide which to hand off.
-
-**Related work** — split views (`dsh-session-grid`, `dsh-multi-session`, `dsh-multi-chat`), session-tree
-maps (`dsh-session-map`), handoff helpers (`dsh-context-relay`, `dsh-handoff-kit`). This plugin puts
-panes, the graph, and the handoff in one panel; if you need only one of them, those are lighter.
+**Relationship to dsh-context** — the main reference for this plugin's data model. It is optional:
+cost, composition and compaction counts are recomputed from session logs, so the panel works the same
+whether it is installed or not. Both use the same CNY conversion and peak-hour multiplier. Install both
+if you want per-request tracing in Context; use this one to run several sessions and decide which to hand off.
 
 </details>
