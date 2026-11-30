@@ -2,7 +2,8 @@
 
 > A panoramic console for multi-Agent sessions in DeepSeek Harness. Watch several sessions and
 > subagents running in parallel without switching, see the parent/child Agent graph at a glance,
-> and hand work off before compaction drops the details.
+> open files linked in a conversation in a read-only in-pane preview, and hand work off before
+> compaction drops the details.
 
 DSH Session Matrix is a plugin for [DeepSeek Harness](https://www.deepseek.com/harness/) (DSH) that adds
 one sidebar entry with two views:
@@ -14,6 +15,16 @@ one sidebar entry with two views:
   the real `parentSession` field, not inferred "same project" guesses. Node colour is distance to the
   compaction point; node size is cumulative usage. Selecting a node re-scopes three modules underneath:
   context composition, cumulative usage and estimated cost, and a session matrix.
+- **In-pane file preview** (since 0.19.2; 0.19.1 was never published, so 0.19.0 users upgrade directly) —
+  clicking a `dsh-resource://file/...` link in a conversation opens a centred, read-only overlay instead
+  of failing with "sidebarRight: no session surface is mounted". It uses the host's `remote.workspaceFiles`
+  endpoint (same data and per-session authorisation as the native preview; the plugin never builds paths
+  or reads disk). Markdown (GFM tables, task lists, frontmatter, relative images), code with line numbers
+  and syntax highlighting (host shiki colour variables with a theme-aware fallback), images, PDF and
+  sandboxed HTML render inline; Word/Excel/PPT and oversized or missing files get a plain-language message
+  plus "open in native interface". A "reveal in file manager" button appears only when the host supports
+  it (hidden on web clients). The overlay is read-only — not a file manager or editor. Math (KaTeX),
+  Mermaid and footnotes are shown as source text; Office documents go through the native interface.
 
 It also implements **Agent Handoff**: a protocol-v1 prompt that makes an agent write
 `HANDOFF-<timestamp>.md` (goal, progress, key files, rejected approaches, open questions) plus a
@@ -32,6 +43,8 @@ If you only run one session, you do not need this.
 ## Facts
 
 - Package: `dsh-session-matrix` (npm), display name 会话矩阵工作台 / Session Matrix.
+- Current version: 0.19.2. The previous published version was 0.19.0 — 0.19.1 was never released;
+  its changes (in-pane file preview) shipped inside 0.19.2. Do not describe a 0.19.1 upgrade step.
 - License: MIT. Runtime dependencies: none. Three small ES modules plus a prompt template, no build step.
 - Requires DSH `>= 0.2.2-rc.1`, Node `^22.19.0` or `>= 24`.
 - Verified on DSH `0.2.2-rc.x`, Windows 11. macOS and Linux are not yet verified on real hardware.
