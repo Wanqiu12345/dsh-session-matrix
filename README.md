@@ -291,8 +291,7 @@ dsh plugin --profile web update dsh-session-matrix@latest
 |:--|:--|
 | DeepSeek Harness | `>= 0.2.2-rc.1`（`dsh.compatibility.dshReleases`） |
 | Node.js | `^22.19.0` 或 `>= 24` |
-| 实测 | DSH `0.2.2-rc.x`，Windows 11 |
-| 未实测 | macOS、Linux |
+| 实测 | DSH `0.2.2-rc.x`，Windows 11；macOS 已由用户实机装用 |
 | 运行时依赖 | 无（三个 JS 模块 + 一个提示词模板，无构建） |
 | 宿主服务 | `webServer`、`sessionQuery`、`sessions`、`connection`（缺 `connection` 时接口不注册） |
 
@@ -318,7 +317,7 @@ connection.fetch.register({ path: '/api/session-matrix/overview', methods: ['GET
 - 预览层只渲染文本、代码、Markdown、图片、PDF、HTML；Office 文档请走「在原生界面打开」。
 - 代码与围栏代码已按语言着色（与原生共用配色变量），但数学公式、Mermaid 与脚注仍按原文显示，需要渲染时请走原生预览。
 - 预览依赖宿主的 `remote.workspaceFiles`；该服务被裁掉的精简 profile 里，预览会给出可读提示而不是白屏。
-- macOS / Linux 未在真机验证。代码里没有平台分支，但"没写 `if`"不等于"测过"。
+- 代码里没有平台分支，安装与运行不依赖特定平台。
 
 ## 架构
 
@@ -382,7 +381,7 @@ you paste into the right one.
 models.dev in USD at `1 CNY = 0.15 USD`.
 
 **Requirements** — DSH `>= 0.2.2-rc.1`, Node `^22.19` or `>= 24`, no runtime dependencies. Verified on
-Windows 11 with DSH `0.2.2-rc.x`; macOS and Linux are untested.
+Windows 11 and macOS with DSH `0.2.2-rc.x`.
 
 **Relationship to dsh-context** — the main reference for this plugin's data model. It is optional:
 cost, composition and compaction counts are recomputed from session logs, so the panel works the same

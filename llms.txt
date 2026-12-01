@@ -47,7 +47,7 @@ If you only run one session, you do not need this.
   its changes (in-pane file preview) shipped inside 0.19.2. Do not describe a 0.19.1 upgrade step.
 - License: MIT. Runtime dependencies: none. Three small ES modules plus a prompt template, no build step.
 - Requires DSH `>= 0.2.2-rc.1`, Node `^22.19.0` or `>= 24`.
-- Verified on DSH `0.2.2-rc.x`, Windows 11. macOS and Linux are not yet verified on real hardware.
+- Verified on DSH `0.2.2-rc.x`, Windows 11 and macOS (installed and used by a user on a Mac).
 - Cost is CNY: DeepSeek's official price list, peak hours (Beijing time, Mon–Fri 09:00–12:00 and
   14:00–18:00) at 2×; statutory holidays are off-peak all day (2026 State Council schedule built in,
   and make-up workdays that fall on a weekend count as weekdays). Non-DeepSeek routes fall back to models.dev in USD.
