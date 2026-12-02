@@ -364,8 +364,9 @@ npm pack --dry-run  # 约 20 个文件 / 129 KB
 
 **A multi-Agent session console for DeepSeek Harness.** It adds one sidebar entry. Inside: two native
 conversation panes by default (up to four), an Agent graph drawn from real `parentSession` data,
-read-only inline preview for file links in a conversation (since 0.19.2), and a handoff protocol that
-moves work to a fresh session before compaction drops the details.
+read-only in-panel preview for file links (since 0.19.2) and for http(s) links in a conversation
+(since 0.19.3), and a handoff protocol that moves work to a fresh session before compaction drops the
+details.
 
 ```bash
 dsh plugin --profile web add dsh-session-matrix
@@ -390,7 +391,8 @@ approaches, open questions) plus a takeover message for the next session; the ta
 you paste into the right one.
 
 **Cost** — CNY, DeepSeek's official price list, peak hours at 2×; other providers fall back to
-models.dev in USD at `1 CNY = 0.15 USD`.
+models.dev in USD at `1 CNY = 0.15 USD`. Since 0.19.3 the header carries a peak/off-peak badge showing
+the price in effect, Beijing time, and a countdown to the next switch.
 
 **Requirements** — DSH `>= 0.2.2-rc.1`, Node `^22.19` or `>= 24`, no runtime dependencies. Verified on
 Windows 11 and macOS with DSH `0.2.2-rc.x`.
