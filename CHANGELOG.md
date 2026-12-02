@@ -2,6 +2,46 @@
 
 按 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 组织，版本号遵循语义化。
 
+## [0.19.3] — 2026-12-02
+
+### 新增
+
+- **顶栏峰谷价提醒**：顶栏「多少会话 / 多少需注意」左侧新增一个不可点的状态标签——谷时绿色「谷」、峰时橙色「峰」。鼠标悬停显示当前是谷时价还是峰时价（官方峰时 ×2）、北京时间几点几分、以及距下一次切换还有多久（如「12 小时 50 分后进入峰时」）。30 秒刷新一次，与费用模块共用同一份峰谷判定，不会一处说峰、一处按谷计。深浅主题、中英文均适配。
+
+### 修复
+
+- **会话里的网址 / JSON 链接点击无响应**：原生把 HTTP(S) 链接交给 `openExternalLink`，默认设置下它调 `ctx.sidebarRight.openTab('browser')`；而 `openTab` 和 `openResource` 共用同一个 `require()`，插件面板激活时宿主把右栏的 `onScreen` 会话清掉（`activePanelId !== null` → `show(undefined)`），必然抛 `no session surface is mounted`，React 吞掉异常后表现就是"点了没反应"。
+- **修复：链接就地预览，不再把用户踢出插件**：上一版曾在这里自动调 `uiWorkspace.openSession` 切回原生，结果变成"点一下链接插件就没了"。宿主 `RightbarRoot` 的 `visible` 条件写死 `activePanelId === null`，右栏在插件面板激活时框架主动隐藏，所以"留在插件里"和"立刻在原生右栏打开"无法同时成立。现在http(s) 链接在捕获阶段被接住，开插件内的链接预览层；底部「在原生界面打开」由用户主动点，才切回会话并把 browser 标签开进原生右栏，「在外部浏览器打开」同理。带 Ctrl/Cmd/Shift/Alt 的点击完全保留浏览器原生行为。
+- **预览层沙箱**：链接预览用 iframe 且只给 `allow-scripts allow-forms allow-downloads`，不给 `allow-same-origin`——插件和宿主同域，同源 + 脚本会让外部页面越过沙箱碰到插件上下文。
+- **裸 `dsh-resource://` 链接点击无响应**：原生 Markdown 只对 http(s) 挂 `onClick`，`dsh-resource://` 渲染成没有处理器的 `<a>`，浏览器当未知协议丢掉。现在这类链接在捕获阶段被接住：会话文件进预览层，评审 / 计划 / 子会话等其它资源给一句中英提示和「在原生界面打开」按钮，由用户决定，不自动切面板。
+- **行锚点（此前是假功能，已修好）**：旧实现从头到尾没解析地址里的 `:12` / `#L12`，行号留在路径里还会污染扩展名（`a.md:12` 被当成未知类型读不出来）；点击委托也没传行号，滚动去查一个只在代码预览里才存在的 gutter。现在 `claim()` 剥离两种后缀并带出 `line`，纯文本也改走带行号的源码视图，分页读到目标行后再滚过去。
+- **其它标签页的死点击**：日程卡片等调 `openTab(kind)` 时同样会撞"没有会话表面"。现在给一个手动「在原生界面打开」按钮，不再自动切面板；卸载后补丁还原。
+
+### 全量排查顺带修掉的旧问题
+
+- **Markdown 危险链接**：自绘预览层没有宿主那层协议过滤，`javascript:` / `data:` / `vbscript:` 能原样进 `href`。现在链接先过协议白名单（只放行 http(s) / mailto / dsh-resource），点击委托再兜一层。
+- **列表续行吞块**：列表折行逻辑会把紧随其后的标题、引用、围栏代码、表格并进上一个列表项，整块内容从渲染里消失。现在遇到块级结构就停。
+- **表格误判 Setext**：`| a | b |` + `---` 曾被当成表格分隔行，标题渲染不出来。分隔行现在必须也含竖线。
+- **根目录相对图片**：`README.md` 里的 `img/a.png` 曾被解析成 `README.m/img/a.png`。
+- **「打开所在文件夹」早点击误报**：面板比 remote carrier 先挂载时，`sessionFace()` 不等就绪就把"还没准备好"报成"宿主不支持"。现在与能力检测一样等待。
+- **补丁安装竞态**：卸载后 400ms 的重试仍可能打上再也还原不了的补丁；现在有 `disposed` 守卫和重复安装保护。
+- **顶栏 Star 被链接拦截接管**：0.19.3 的捕获阶段委托把所有 `http(s)` 链接都送进插件内预览，Star 也中招。插件自身外链现在带 `data-external`，捕获阶段直接放行。
+- **上下文构成面板七项全空**：服务端只给 `contextBreakdown`（有 `systemTokens` / `toolsTokens` / `messageTokens`）而不给 `contextTimeline.current` 时，`partsOf()` 直接返回 null，系统提示 / 工具定义等七项全是"—"。现在 breakdown 单独也能算出构成（消息细分不可得时整块记在 user 上，总量按服务端 total 校准）；确实无数据时面板给一句「当前范围暂无上下文构成数据」，不再是一排破折号让人以为坏了。逐字核对：`Composition` / `scope` / `toDto` 与 0.19.2 已发布版完全一致，这个问题不是本轮预览改动引入的。
+
+### 摸排结果
+
+- 宿主共 7 类 `dsh-resource` 协议（`file`、`changes-review`、`forge-changes`、`plan`、`plan-review`、`subagentchat`、`device-pairing`）：`file/session/*` 走预览，其余一律交回原生，不再静默失败。
+- 官方 Markdown 渲染器只对 `http:` / `https:` 绑外链处理器；`javascript:` / `data:` / `blob:` 被宿主自己过滤，`mailto:` 等保留浏览器行为，插件不插手。
+- 表格渲染（0.19.1 修复）复核仍在：`preview-md-test.mjs` 26/26，含真实文档出表用例。
+
+### 验证
+
+- 新增 `poc/preview-link-test.mjs` 36/36：协议命中、会话号提取、http(s) 就地预览且不切面板、点击所在会话记录、修饰键保留、裸资源路由、非链接/根节点外不拦截、openTab 撞错只开预览层且不调 openNative、其它标签给手动按钮、卸载还原、行锚点与双语提示。真实 Chrome DOM 实测：`opened: []`、`bubbled: 0`、预览收到 URL。
+- 新增 `poc/preview-audit-test.mjs` 27/27：全量排查发现的 7 类问题全部有真实函数调用断言（不再只查源码字符串），含两种行锚点、协议白名单、列表吞块、Setext 误判、根目录图片、reveal 等待、补丁竞态。
+- 新增 `poc/tariff-test.mjs` 23/23：工作日 08:59/09:00/11:59/12:00/13:59/14:00/17:59/18:00 全部边界、周末全天谷时、周三/周五/周六到下一次切换的跨周计算、顶栏位置、30 秒刷新与卸载清理、双色样式、中英文案。
+- 新增 `poc/composition-test.mjs` 7/7：breakdown-only、current-only、两者都缺、空投影、面板无数据提示。
+- 回归：`preview-enhance-test.mjs` 42/42、`preview-md-test.mjs` 26/26、`preview-md-fuzz.mjs` 292 份文档零异常、`preview-render-check.mjs` 静态渲染通过、`npm test` 98 断言 + 37/37 用量对账、`npm pack --dry-run` 20 文件。
+
 ## [0.19.2] — 2026-12-01
 
 > **本次发版包含此前未正式发布的 0.19.1 全部内容**：npm 与 GitHub 上当前的正式版仍是 `0.19.0`。
