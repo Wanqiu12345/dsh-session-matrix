@@ -39,9 +39,14 @@ check('法定节假日全天按谷时（DeepSeek 官方规则，2026 国务院�
   assert(isPeakTime(beijing(2026, 10, 6, 10)) === false, '国庆周二 10:00 应为谷时')
   assert(isPeakTime(beijing(2026, 9, 25, 15)) === false, '中秋周五 15:00 应为谷时')
 })
-check('调休上班的周末按工作日计峰时', () => {
-  assert(isPeakTime(beijing(2026, 2, 14, 10)) === true, '春节调休周六 10:00 应为峰时')
-  assert(isPeakTime(beijing(2026, 10, 10, 15)) === true, '国庆调休周六 15:00 应为峰时')
+check('调休上班的周末仍按周末计谷时', () => {
+  // 官方只按星期几判定：调休上班不改变「这天是周六/周日」，一律谷时。
+  assert(isPeakTime(beijing(2026, 1, 4, 10)) === false, '元旦调休周日 10:00 应为谷时')
+  assert(isPeakTime(beijing(2026, 2, 14, 10)) === false, '春节调休周六 10:00 应为谷时')
+  assert(isPeakTime(beijing(2026, 2, 28, 15)) === false, '春节调休周六 15:00 应为谷时')
+  assert(isPeakTime(beijing(2026, 5, 9, 9)) === false, '劳动节调休周六 09:00 应为谷时')
+  assert(isPeakTime(beijing(2026, 9, 20, 10)) === false, '中秋调休周日 10:00 应为谷时')
+  assert(isPeakTime(beijing(2026, 10, 10, 15)) === false, '国庆调休周六 15:00 应为谷时')
 })
 check('普通周末与工作日不受日历影响', () => {
   assert(isPeakTime(beijing(2026, 3, 7, 10)) === false, '普通周六 10:00 谷时')
