@@ -1,7 +1,7 @@
 {
   "name": "dsh-session-matrix",
   "version": "0.19.4",
-  "description": "A panoramic console for DeepSeek Harness: run multiple native sessions and subagents in parallel, see the agent graph, get compaction warnings, and hand work off before context is lost.",
+  "description": "A multi-session console for DeepSeek Harness: native panes side by side, a parentSession agent graph, a peak/off-peak cost badge, context-compaction warnings, in-pane file and link preview, and a handoff protocol.",
   "keywords": [
     "deepseek-harness",
     "dsh",

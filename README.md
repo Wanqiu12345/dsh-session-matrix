@@ -4,7 +4,7 @@
 
 <h1 align="center">DSH Session Matrix</h1>
 
-<p align="center"><b>会话矩阵工作台</b> — 给 DeepSeek Harness 的多智能体工作台</p>
+<p align="center"><b>会话矩阵工作台</b> — 给 DeepSeek Harness 的多智能体、多会话工作台：并行窗格 · 峰谷价提醒 · 上下文压缩预警</p>
 
 <p align="center">
   <a href="https://www.npmjs.com/package/dsh-session-matrix"><img src="https://img.shields.io/npm/v/dsh-session-matrix?label=npm&color=blue" alt="npm"></a>
