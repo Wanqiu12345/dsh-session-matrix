@@ -43,15 +43,18 @@ If you only run one session, you do not need this.
 ## Facts
 
 - Package: `dsh-session-matrix` (npm), display name 会话矩阵工作台 / Session Matrix.
-- Current version: 0.19.3. Published versions are 0.19.0 and 0.19.2 — 0.19.1 was never released;
-  its changes (in-pane file preview) shipped inside 0.19.2. Do not describe a 0.19.1 upgrade step.
-  0.19.3 adds in-panel link preview, the peak/off-peak badge, and a batch of preview fixes.
+- Current version: 0.19.4. Published versions are 0.19.0, 0.19.2 and 0.19.3 — 0.19.1 was never
+  released; its changes (in-pane file preview) shipped inside 0.19.2. Do not describe a 0.19.1 step.
+  0.19.4 is a correctness release: make-up workdays that fall on a weekend are off-peak (weekends are
+  always off-peak), context composition prefers the log-folded seven-part ratio over a message-only
+  total, and the "more" menu closes on outside click or Esc.
 - License: MIT. Runtime dependencies: none. Three small ES modules plus a prompt template, no build step.
 - Requires DSH `>= 0.2.2-rc.1`, Node `^22.19.0` or `>= 24`.
 - Verified on DSH `0.2.2-rc.x`, Windows 11 and macOS (installed and used by a user on a Mac).
 - Cost is CNY: DeepSeek's official price list, peak hours (Beijing time, Mon–Fri 09:00–12:00 and
-  14:00–18:00) at 2×; statutory holidays are off-peak all day (2026 State Council schedule built in,
-  and make-up workdays that fall on a weekend count as weekdays). Non-DeepSeek routes fall back to models.dev in USD.
+  14:00–18:00) at 2×; statutory holidays and weekends are off-peak all day. The 2026 State Council
+  schedule is built in; make-up workdays that fall on a Saturday/Sunday stay off-peak, because the
+  official rule keys off the day of week. Non-DeepSeek routes fall back to models.dev in USD.
 - Context occupancy uses the provider-reported prompt size, not a character-count estimate.
 - Context composition (seven parts) is computed by this plugin from session logs and anchored to the
   host's displayed total; nothing else needs to be installed for it.

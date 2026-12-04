@@ -2,6 +2,29 @@
 
 按 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 组织，版本号遵循语义化。
 
+## [0.19.4] — 2026-12-05
+
+### 修复
+
+- **调休上班的周末被误判为峰时**：`isPeakTime` / `isPeakMinute` 把国务院安排里「调休上班」的 6 个周六/周日当成工作日，这几天的 09:00–12:00、14:00–18:00 被判成峰时。官方规则只按星期几判定——周一至周五（排除法定节假日）才是峰时，**周末一律谷时**，调休上班不改变「这天是周六/周日」的事实。影响：顶栏标签在这 6 天会显示橙色「峰」；没装费用投影、由日志重建分桶时峰时用量被 ×2，费用高估一倍。已删除两张「调休上班周末」表，周末直接判谷。
+- **上下文构成把普通用户消息算成注入**：`composeFromEvents` 原先只要 `source.kind` 非空就归 `inject`，而 DSH 会给普通用户消息带 `kind: 'user'`。现与 dsh-context 的 `rr` / `Ee` 对齐：排除 `kind === 'user'`，带 `source.form` 的才归注入。
+- **工具定义 token 估算与 dsh-context 不一致**：原先逐个 `JSON.stringify` 累加且没有角色开销，少算数组逗号与 4 token；现改为整体 `JSON.stringify(tools)` 再 `ceil(len/4)+4`。
+- **非 DeepSeek 模型的峰时桶被 ×2**：dsh-context 把「非 DeepSeek 提供方」的桶也标成 `peak`，原先 `costOfBuckets` 对所有 `peak` 桶乘 2；现在只对 provider 为 DeepSeek 的峰时桶乘 2，第三方路由一律 1×。
+- **「更多」弹窗只能再点一次按钮才关闭**：现在点面板内其它区域、点宿主空白、按 Esc 都会关闭。
+- **费用注释「峰时 2 倍」有歧义**：容易被读成「当前费用被乘了 2 倍」。改为「峰时单价为谷时的 2 倍」，明确这是价目口径，不是当前账单的乘数。
+- **上下文构成在「只有消息总量」时全记到用户输入**：旧顺序把 `contextBreakdown` 排在日志折叠之前，于是 `messageTokens` 整块记进 `user`，面板显示「用户输入 94.8% / 助手回复 0.0%」，看起来像真实细分。现在优先级改为 `contextTimeline.current` → 日志折叠的七项比例（用 `contextBreakdown` 校准总量）→ 才退到整体计入 user，并标注「消息量未细分」。
+- **构成估算对齐 dsh-context 0.90.1**：多块消息改为文本 `trim` 后计长、块间 +2 字符；分类继续按 `kind !== 'user'` 与 `source.form` 判定；工具表仍按整体 `JSON.stringify` + 4。
+
+### 核实
+
+- 官方定价脚注原文：*Off-peak rates are half of the peak rates. Peak hours are 01:00–04:00 and 06:00–10:00 UTC, Monday through Friday, excluding Chinese public holidays. All other hours are off-peak, including weekends and Chinese public holidays in full.* 价目表数值（0.003/0.006、0.15/0.3、0.6/1.2）也正好是 2 倍，「峰时单价为谷时的 2 倍」表述准确。
+- dsh-context 0.90.1 的峰谷判定 `$n` 仍只按星期几与时段，不建模法定节假日；其 `contextTimeline.cost` 会暴露分桶，装它时节假日白天费用偏高。插件自身日志重建路径不受影响。
+
+### 已知口径
+
+- 节假日表截至 2026 年；2027 年安排公布后需更新，否则次年落在工作日的节假日会按峰时计。
+- 装了 dsh-context 时，其 `contextTimeline.cost` 分桶不建模法定节假日（节假日白天会被标成 `peak`），这部分费用会偏高；插件日志重建路径按本表判定，不受影响。
+
 ## [0.19.3] — 2026-12-02
 
 ### 新增
