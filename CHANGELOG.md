@@ -2,6 +2,36 @@
 
 按 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 组织，版本号遵循语义化。
 
+## [0.21.4] — 2026-12-13
+
+### 新增
+
+- **「KV 缓存或许已过期」提示**：分栏头部、上下文占用旁的一行小徽标。距上次真人请求
+  超过保留窗口（**Agent 约 3 天 / Chat 约 7 天**，按会话的 `agentPreset` 区分）时出现；
+  悬停用与占用提示同款预览卡解释：官方口径「缓存不再使用后会自动被清空，时间一般为
+  几个小时到几天」（尽力而为、无固定 TTL）、超期续聊大概率按缓存未命中重新计费且首字
+  更慢、压缩会改写前缀使命中率重置。发消息后 `lastPromptAt` 推进，徽标自动消失。
+  数据源：`sessionListMetadata.lastPromptAt`（只由真人 user/message 推进）+ `agentPreset`
+  投影；两者缺失时静默不显示。
+- **压缩计数回归测试**：新增 `test/compaction-count.test.mjs`（7 条）：成功事务去重计数、
+  多事务累加、失败事务排除、prune 单列、`lastCompactionAt` 不被 prune 推进、旧格式
+  checkpoint 兜底、普通消息不误计。
+
+### 修复
+
+- **「压缩次数」虚高（prune 被当成压缩次数）**：`compactions` 此前把 `compaction/prune`
+  事件并入计数，而 prune 是**每条被裁剪的工具结果一条事件**——真机日志实测同一次裁剪
+  可产生 24 条事件，一路把 6 次压缩显示成 30 次。修复：全量压缩改数 `compaction/summary`
+  （0.3.0 成功事务在提交步与 checkpoint 同写；失败只有 `compaction/end`+error，天然排除），
+  按 `compactionId` 去重；prune 单独计数（`prunes` 字段），**不参与风险矩阵**；
+  `lastCompactionAt` 只认全量压缩，「压缩后十分钟降级」不再被裁剪触发；
+  `firstApproach`（首次逼近临界线的降级）不再因裁剪而失效。口径与 0.3.0 源码、
+  社区插件 dsh-compaction-counter、dsh-context（compactions/prunes 分列）一致。
+- **「面板里压缩数字时有时无/比预期少」**：统计有每轮预算（6 个会话、8MB），冷启动时
+  大日志一轮就吃满，谁先有数字取决于列表顺序。修复：收集顺序改为**宿主当前打开（live）
+  的会话优先、其次按最近真人请求倒序**；文件回退路径不再按体积升序（大会话是压缩的重灾区，
+  最该先读）。实测 16 个会话四轮内全部补齐。
+
 ## [0.21.3] — 2026-12-13
 
 ### 修复

@@ -43,8 +43,8 @@ If you only run one session, you do not need this.
 ## Facts
 
 - Package: `dsh-session-matrix` (npm), display name 会话矩阵工作台 / Session Matrix.
-- Current version: 0.21.3. Published: 0.19.0, 0.19.2, 0.19.3, 0.19.4, 0.20.0, 0.21.0, 0.21.1,
-  0.21.2
+- Current version: 0.21.4. Published: 0.19.0, 0.19.2, 0.19.3, 0.19.4, 0.20.0, 0.21.0, 0.21.1,
+  0.21.2, 0.21.3
   (0.19.1 never released;
   its in-pane file preview shipped inside 0.19.2 — do not describe a 0.19.1 step). 0.19.4 is a
   correctness release: make-up workdays that fall on a weekend are off-peak (weekends are always
@@ -73,7 +73,18 @@ If you only run one session, you do not need this.
   pane (moving it across panes if already shown), migrates the pending entry, and calls the
   host `adopt` to carry the composer draft — a pre-temporary retain supplies the sessions-store
   binding `moveDraft` requires. Without it the pick was silently dropped and the first message
-  landed in the workspace the session was created in. The handoff prompt no
+  landed in the workspace the session was created in. 0.21.4 fixes the compaction count: it now
+  counts `compaction/summary` (one per successful compaction, deduped by compactionId; failed
+  attempts only write `compaction/end` with an error) instead of adding `compaction/prune`
+  events — one prune pass emits one event per pruned tool result, which used to inflate the
+  count up to 5× — and prunes are reported separately without feeding the risk matrix. 0.21.4
+  also orders log-stat collection by host-open sessions first, then last human prompt, so the
+  cards you are looking at get their numbers first instead of waiting behind the per-round
+  budget. It adds a cache-expiry badge next to the context pill: when the gap since the last
+  human prompt exceeds the retention window (agent ≈ 3 days, chat ≈ 7 days, chosen by the
+  `agentPreset` projection) it reads "KV 缓存或许已过期" and the hover preview explains the
+  official best-effort, no-fixed-TTL wording (hours to days), re-billing as cache misses, and
+  that compaction resets the cached prefix. The handoff prompt no
   longer carries the session title or a protocol version heading
   (placeholders: HANDOFF_ID/DATE; the client still replaces {{SESSION_TITLE}} for older/custom
   templates); the host template cache is mtime-aware.

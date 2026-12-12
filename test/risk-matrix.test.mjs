@@ -74,7 +74,7 @@ check('占用低于注意线恒为 ok（新鲜度豁免也不越级）', () => {
     'low occupancy stays ok even when fresh')
 })
 
-check('countCheckpoints：全量压缩与剪枝分开计数、总量相加', () => {
+check('countCheckpoints：压缩次数只数全量压缩，剪枝单列条数', () => {
   const events = [
     { type: 'user/message', time: 100, data: { content: 'hi' } },
     { type: 'user/message', time: 200, data: { source: { kind: 'compact-checkpoint', compactionId: 'a' } } },
@@ -84,10 +84,13 @@ check('countCheckpoints：全量压缩与剪枝分开计数、总量相加', () 
     { type: 'compaction/prune', time: 450, data: { shadowedTokenCount: 8000 } },
   ]
   const r = countCheckpoints(events)
-  assert(r.compactions === 4, `expected total 4, got ${r.compactions}`)
+  // 社区口径（dsh-compaction-counter）与 0.3.0 源码：prune 不是对话压缩。一次裁剪
+  // 会逐条工具输出写多条 prune 事件，合并计入会把次数放大数倍（真机数据实测）。
+  assert(r.compactions === 2, `expected 2 compactions, got ${r.compactions}`)
   assert(r.fullCompactions === 2, `expected 2 full, got ${r.fullCompactions}`)
   assert(r.pruneCompactions === 2, `expected 2 prunes, got ${r.pruneCompactions}`)
-  assert(r.lastCompactionAt === 450, `expected last time 450, got ${r.lastCompactionAt}`)
+  // 最近压缩时间只认全量压缩：prune 不重建历史，不能推进「十分钟降级」的计时。
+  assert(r.lastCompactionAt === 400, `expected last full compaction 400, got ${r.lastCompactionAt}`)
 })
 check('countCheckpoints：没有压缩动作时返回 0 / null', () => {
   const { compactions, lastCompactionAt } = countCheckpoints([
@@ -95,13 +98,14 @@ check('countCheckpoints：没有压缩动作时返回 0 / null', () => {
   ])
   assert(compactions === 0 && lastCompactionAt === null, 'empty stream must be 0/null')
 })
-check('countCheckpoints：纯剪枝会话（无全量压缩）也计入', () => {
+check('countCheckpoints：纯剪枝会话不计压缩次数（只单列条数）', () => {
   const r = countCheckpoints([
     { type: 'compaction/prune', time: 10, data: {} },
     { type: 'compaction/prune', time: 20, data: {} },
   ])
-  assert(r.compactions === 2 && r.fullCompactions === 0 && r.pruneCompactions === 2,
-    'prune-only session must count')
+  assert(r.compactions === 0 && r.fullCompactions === 0 && r.pruneCompactions === 2,
+    'prune-only session must NOT count as compaction')
+  assert(r.lastCompactionAt === null, 'prune must not advance lastCompactionAt')
 })
 
 console.log(`risk-matrix.test.mjs — ${pass.length} passed, ${fail.length} failed`)

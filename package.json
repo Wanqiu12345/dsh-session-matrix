@@ -1,6 +1,6 @@
 {
   "name": "dsh-session-matrix",
-  "version": "0.21.3",
+  "version": "0.21.4",
   "description": "A multi-session console for DeepSeek Harness 0.3.0: create native sessions in-pane, run panes side by side with an agent graph, a peak/off-peak cost badge, compaction warnings, in-pane preview, and a handoff protocol.",
   "keywords": [
     "deepseek-harness",
@@ -78,7 +78,7 @@
     }
   },
   "scripts": {
-    "test": "node test/host.test.mjs && node test/usage-split.test.mjs && node test/usage-reconcile.test.mjs && node test/risk-matrix.test.mjs && node test/usage-vs-projection.test.mjs && node test/cost-buckets.test.mjs && node test/compose.test.mjs",
+    "test": "node test/host.test.mjs && node test/usage-split.test.mjs && node test/usage-reconcile.test.mjs && node test/risk-matrix.test.mjs && node test/usage-vs-projection.test.mjs && node test/cost-buckets.test.mjs && node test/compose.test.mjs && node test/compaction-count.test.mjs",
     "prepublishOnly": "npm test"
   }
 }
