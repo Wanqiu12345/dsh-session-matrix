@@ -43,14 +43,36 @@ If you only run one session, you do not need this.
 ## Facts
 
 - Package: `dsh-session-matrix` (npm), display name 会话矩阵工作台 / Session Matrix.
-- Current version: 0.19.4. Published versions are 0.19.0, 0.19.2 and 0.19.3 — 0.19.1 was never
-  released; its changes (in-pane file preview) shipped inside 0.19.2. Do not describe a 0.19.1 step.
-  0.19.4 is a correctness release: make-up workdays that fall on a weekend are off-peak (weekends are
-  always off-peak), context composition prefers the log-folded seven-part ratio over a message-only
-  total, and the "more" menu closes on outside click or Esc.
+- Current version: 0.21.0. Published: 0.19.0, 0.19.2, 0.19.3, 0.19.4, 0.20.0 (0.19.1 never released;
+  its in-pane file preview shipped inside 0.19.2 — do not describe a 0.19.1 step). 0.19.4 is a
+  correctness release: make-up workdays that fall on a weekend are off-peak (weekends are always
+  off-peak), context composition prefers the log-folded seven-part ratio over a message-only total,
+  and the "more" menu closes on outside click or Esc. 0.20.0 migrates projection reads to
+  `observeSession` for DSH 0.3.0. 0.21.0 adds a prominent "新建会话" button on the empty pane.
+  It calls `uiWorkspace.connectWorkspace(workspaceId)` (create/reuse only, no
+  navigation — verified against 0.3.0 source) and embeds the returned blank session into a pane
+  rendered at the factory's hero phase, which is the native new-session page (whale logo, workspace
+  and conversation-mode pickers, composer) inside the panel; the first message flips it to the
+  normal transcript view. Clicking another pane's button moves the reused blank there instead of
+  duplicating it. The face exists since 0.2.2-rc.1 and is runtime-detected. Blank panes
+  render at hero and the embed probe stands down there — an 'active'-phase blank paints the unusable
+  state and used to trip the probe into tearing the pane down ("new-session view exits itself").
+  Two exit root causes were fixed: a second unguarded pane-prune effect in the workspace view
+  (removed; pruning happens in one traced, pending-protected place) and premature pending-release
+  on lagged wire rows. The pending set is persisted to localStorage; hero panes flip to active on a
+  live DOM signal (factory-rendered message rows) because wire turns/blank lag behind the first
+  message. The handoff prompt no longer carries the session title or a protocol version heading
+  (placeholders: HANDOFF_ID/DATE; the client still replaces {{SESSION_TITLE}} for older/custom
+  templates); the host template cache is mtime-aware.
 - License: MIT. Runtime dependencies: none. Three small ES modules plus a prompt template, no build step.
-- Requires DSH `>= 0.2.2-rc.1`, Node `^22.19.0` or `>= 24`.
-- Verified on DSH `0.2.2-rc.x`, Windows 11 and macOS (installed and used by a user on a Mac).
+- Requires DSH `>= 0.2.2-rc.1`, Node `^22.19.0` or `>= 24`. DSH 0.3.0-alpha.1+ is supported: the
+  plugin reads projections through `sessionQuery.observeSession` (the one face that survives 0.3.0,
+  present since 0.2.2-rc.1) and uses `sessionProjections.getProjections` on 0.3.0+, falling back to
+  the pre-0.3.0 `snapshot`/`inspectSession` faces on older hosts. `capabilities.sessionReadFace`
+  reports which face is live.
+- Verified on DSH `0.2.2-rc.x`, Windows 11 and macOS (installed and used by a user on a Mac); the
+  0.3.0 read-face migration was checked against the published `@deepseek-ai/dsh-*@0.3.0-alpha.1`
+  package sources.
 - Cost is CNY: DeepSeek's official price list, peak hours (Beijing time, Mon–Fri 09:00–12:00 and
   14:00–18:00) at 2×; statutory holidays and weekends are off-peak all day. The 2026 State Council
   schedule is built in; make-up workdays that fall on a Saturday/Sunday stay off-peak, because the

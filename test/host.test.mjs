@@ -130,7 +130,7 @@ function loadFixture() {
  */
 function makeCtx(fixture, opts = {}) {
   const routes = new Map()
-  const state = { events: [], warnings: [], infos: [] }
+  const state = { events: [], warnings: [], infos: [], observed: 0, disposed: 0, getProjectionsCalls: 0 }
   const noIndexHome = join(tmpdir(), `sm-no-index-${process.pid}-${Math.random().toString(36).slice(2)}`)
   const persistence = {
     revision: 'r1',
@@ -148,6 +148,15 @@ function makeCtx(fixture, opts = {}) {
   state.persistence = persistence
 
   const sessionProjections = opts.withProjections === false ? undefined : {
+    // 0.3.0 新读面：getProjections(session | ReadonlySessionData, keys)。
+    // cell 以 Session 数据的只读视图为键，所以 data 上带 id/header 即可。
+    getProjections: (data, keys) => {
+      state.getProjectionsCalls += 1
+      const values = fixture.projections.get(data?.id ?? data?.header?.id) ?? {}
+      const picked = {}
+      for (const k of keys) if (k in values) picked[k] = values[k]
+      return { asOfSeq: 0, values: picked }
+    },
     snapshot: (session, keys) => {
       const values = fixture.projections.get(session.id) ?? {}
       const picked = {}
@@ -175,6 +184,18 @@ function makeCtx(fixture, opts = {}) {
 
   const services = {
     sessionProjections,
+    // 0.2.x 的冷读缓存；0.3.0 已移除该读面（只剩给 SessionData 播种的检查点行）。
+    // 仅旧宿主兜底路径会碰到它。
+    sessionProjectionCache: opts.legacyReadFace === true
+      ? {
+        cachedSnapshot: (header, keys) => {
+          const values = fixture.projections.get(header.id) ?? {}
+          const picked = {}
+          for (const k of keys) if (k in values) picked[k] = values[k]
+          return { asOfSeq: 0, values: picked }
+        },
+      }
+      : undefined,
     workspaceRegistry,
     appBoot: { version: '0.2.2-rc.3' },
     connection,
@@ -195,6 +216,33 @@ function makeCtx(fixture, opts = {}) {
     },
     sessionQuery: {
       listSessions: async () => fixture.records,
+      // 0.2.2-rc.1 起的统一观察面（0.3.0 起是唯一入口）：lease 自带 projections，
+      // 用完必须释放。opts.legacyReadFace 模拟没有该入口的更老宿主。
+      observeSession: opts.legacyReadFace === true ? undefined : async (id, options) => {
+        const rec = fixture.records.find(r => r.header.id === id)
+        if (!rec) throw new Error(`unknown session ${id}`)
+        state.observed += 1
+        // 注册表未挂载（opts.withProjections === false）时，observation 不带投影，
+        // 与真实宿主一致——否则降级场景会从这条假路径漏进投影值。
+        const raw = opts.withProjections === false ? {} : (fixture.projections.get(id) ?? {})
+        const values = {}
+        for (const [k, v] of Object.entries(raw)) values[k] = v
+        let disposed = false
+        const obs = {
+          source: rec.live === true ? 'live' : 'prepared',
+          header: rec.header,
+          cursor: 0,
+          data: { id, header: rec.header },
+          ...(opts.obsNoProjections ? {} : { projections: { asOfSeq: 0, values } }),
+          retain: () => obs,
+        }
+        obs[Symbol.dispose] = () => {
+          if (disposed) return
+          disposed = true
+          state.disposed += 1
+        }
+        return obs
+      },
       inspectSession: async (id, read) => {
         const rec = fixture.records.find(r => r.header.id === id)
         if (!rec) throw new Error(`unknown session ${id}`)
@@ -304,13 +352,15 @@ async function main() {
     assert.equal(handoff.body.version, 'v1')
     assert.ok(handoff.body.bytes > 1000, 'prompt looks truncated')
     assert.match(handoff.body.hash, /^[0-9a-f]{12}$/)
-    assert.ok(handoff.body.text.includes('{{SESSION_TITLE}}'), 'title placeholder missing')
     assert.ok(handoff.body.text.includes('{{HANDOFF_ID}}'), 'file-name placeholder missing')
+    // 0.21.0 起模板不再带会话标题（标题会变、不承载交接信息，还放大了标题
+    // 识别的误差），占位符集合随之收缩。
+    assert.ok(!handoff.body.text.includes('{{SESSION_TITLE}}'), 'title placeholder should be gone')
     // The markers are what v2 will scrape; losing them silently breaks the plan.
     assert.ok(handoff.body.text.includes('<<<HANDOFF-MSG'))
     assert.ok(handoff.body.text.includes('HANDOFF-MSG>>>'))
     assert.ok(handoff.body.text.includes('已否决'), 'rejected-approaches section missing')
-    assert.deepEqual(handoff.body.placeholders, ['SESSION_TITLE', 'HANDOFF_ID', 'DATE'])
+    assert.deepEqual(handoff.body.placeholders, ['HANDOFF_ID', 'DATE'])
   })
 
   const unknownVersion = await hit(routes, '/api/session-matrix/handoff', 'v=v9')
@@ -720,6 +770,52 @@ async function main() {
     apply(bare.ctx, { prices: false })
     check('without connection, no route is registered at all', () => {
       assert.equal(bare.routes.size, 0, `expected 0 routes, got ${[...bare.routes.keys()].join(', ')}`)
+    })
+  }
+
+  // ── 0.3.0 读取面迁移：observeSession / getProjections / 旧宿主兜底 ────────
+  // 宿主 0.3.0 移除了 inspectSession 与 sessionProjectionCache.cachedSnapshot，
+  // 统一走 observeSession（状态进 SessionData，注册表只出客户端视图）。
+  {
+    const obsCtx = makeCtx(fixture)
+    apply(obsCtx.ctx, { prices: false })
+    await hit(obsCtx.routes, '/api/session-matrix/overview')
+    check('observeSession 为主读面，且每个 lease 都被释放', () => {
+      assert.ok(obsCtx.state.observed > 0, 'expected observeSession reads')
+      assert.equal(obsCtx.state.disposed, obsCtx.state.observed,
+        `disposed ${obsCtx.state.disposed} of ${obsCtx.state.observed} leases`)
+      // 只有完全无投影数据的会话（ghost）才允许触发一次补读。
+      assert.ok(obsCtx.state.getProjectionsCalls < obsCtx.state.observed,
+        'obs.projections 覆盖大多数会话，补读只能是例外')
+    })
+    const oCaps = await hit(obsCtx.routes, '/api/session-matrix/capabilities')
+    check('capabilities 报告 observeSession 读面', () => {
+      assert.equal(oCaps.body.sessionReadFace, 'observeSession')
+    })
+  }
+  {
+    // observation 没带 projections（注册表晚于本次观察挂载）：
+    // 用 0.3.0 的 getProjections(obs.data, keys) 补读。
+    const noObs = makeCtx(fixture, { obsNoProjections: true })
+    apply(noObs.ctx, { prices: false })
+    const body2 = (await hit(noObs.routes, '/api/session-matrix/overview')).body
+    check('observation 缺投影时用 getProjections 按 data 补读', () => {
+      assert.ok(noObs.state.getProjectionsCalls > 0, 'expected getProjections top-ups')
+      const sample = body2.sessions.find(s => s.contextAvailable)
+      assert.ok(sample, 'topped-up values must reach the DTO')
+    })
+  }
+  {
+    // 比引擎下限更老的宿主（无 observeSession）：cachedSnapshot + inspectSession 兜底。
+    const legacy = makeCtx(fixture, { legacyReadFace: true })
+    apply(legacy.ctx, { prices: false })
+    const lOverview = await hit(legacy.routes, '/api/session-matrix/overview')
+    const lCaps = await hit(legacy.routes, '/api/session-matrix/capabilities')
+    check('旧宿主兜底路径照常出数', () => {
+      assert.equal(lOverview.status, 200)
+      assert.equal(lCaps.body.sessionReadFace, 'inspectSession')
+      const sample = lOverview.body.sessions.find(s => s.contextAvailable)
+      assert.ok(sample, 'legacy read face must still produce values')
     })
   }
 

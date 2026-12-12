@@ -2,6 +2,111 @@
 
 按 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 组织，版本号遵循语义化。
 
+## [0.21.0] — 2026-12-13
+
+### 新增
+
+- **空态新建会话（面板内嵌原生新建页）**：工作区视图的空窗格（「从左侧选择一个会话」引导位）
+  新增显眼的 **「新建会话」按钮**（强调色实描大按钮 `.aw-newbtn`，普通 `.aw-btn`
+  的 hairline 描边在同色背景上不可见）。点击经 `uiWorkspace.connectWorkspace(wsId)` 创建/复用
+  空白会话并直接装入右侧窗格——**窗格按 hero 相位渲染**：`conversation.content` 工厂对 hero
+  相位画的就是原生新建页（鲸鱼 logo、工作区下拉、对话模式下拉、composer），与原生「新会话」
+  是同一组件的同一状态，只是嵌在面板里、不离开插件。用户在页内选工作区/模式、发出第一条消息
+  后，会话不再是 blank，相位自动切回 `active` 变成正常对话视图。
+  - 宿主 `connectWorkspace` 实现已核对（0.3.0 源码）：复用工作区第一个空白成员或新建，**没有任何
+    导航动作**；该面 0.2.2-rc.1 起就有，仍运行时探测，老宿主/演示模式下按钮不出现，空态退回纯引导。
+  - 目标工作区：筛选了具体项目就用该项目的 workspaceRegistry id，全量视图用最活跃的工作区；
+    零会话的新用户兜底到 workspaceRegistry 原始行（默认工作区），入口不消失。
+  - **修复「新会话界面几秒后自动退出」**：空白会话此前按 `active` 相位渲染，宿主工厂对
+    blank + active 画的是不可用态，嵌入探测（2.5s × 3 次无消息行）判定装载失败降级成摘要卡。
+    现在 **blank ⇒ hero**（挂起表中的新建会话、宿主标记 blank 的会话、以及 **turns 严格为 0**
+    的会话都按 hero 渲染——个别宿主版本对 blank 标志可能缺失或滞后，0 轮次兜底；wire 里冷
+    会话 turns 为 null，严格比较不会误伤真实会话），探测在 hero 相位让位；首条消息后相位翻转、
+    探测恢复，此时消息行已存在，不会误判。
+  - **新建页里的模式选择器**：宿主的 Agent 预设选择器（标准/聊天/极简）只对主视图持有
+    （`retainedBy.mainView > 0`）的会话渲染，插件面板的 retain 不计入。hero 相位下插件改用
+    宿主的 `mainView` 源持有空白会话——面板激活时主视图必然没在显示会话，不会产生歧义，
+    其余读者（窗口标题/提醒/open-in-app）读到的都是这个空白会话；非 hero 会话仍用插件自己的
+    源，不影响宿主任何行为。
+  - 手动关闭仍在挂起期的窗格会清掉挂起条目，不残留死键。
+  - 挂起表（`pendingRef`）豁免窗格修剪并给窗格占位会话对象（stub 过滤会把空白会话挡在列表外），
+    并持久化到 localStorage——面板被宿主卸载重挂时保护不丢。转正从严：会话真正有了轮次
+    （turns > 0）或窗格关闭时才移出。
+  - **连点多个分栏的按钮只出一份新建页**：`connectWorkspace` 的宿主语义是复用工作区已有的
+    空白会话且无强制新建面，连点会解析到同一个 id——插件把它挪到点击的槽位（原槽清空），
+    「点哪个分栏，新建页就出现在哪个分栏」。
+  - **诊断环形缓冲**：窗格生命周期的每次状态变迁（创建/挪移/相位翻转/转正/修剪/僵尸清扫/
+    探测降级）留痕最近 80 条，F12 控制台 `__SMX_DEBUG__()` 读取——远程排障时用户复现一次
+    即可定位断链。
+  - 兼容性：`connectWorkspace` 与 conversation 工厂的 hero 相位在 0.2.2-rc.1 起就有（已对
+    0.2.2-rc.5 与 0.3.0-alpha.1/rc.1 包类型逐一核对，零差异）；老宿主上按钮运行时探测自动隐藏。
+
+### 变更
+
+- **交接提示词模板去掉标题校验节与协议版本行**：`v1.md` 删除「§0 先自检」的标题校验节
+  与正文顶端的 `# Agent Handoff Protocol · v1` 版本标记（协议版本只在弹窗徽标上标识，
+  不占用发给新会话的提示词正文；对照用户原始提示词文件回归原意）。`{{SESSION_TITLE}}`
+  占位符随之退役，占位符集合变为 `HANDOFF_ID`/`DATE`，模板哈希 `79af4b52e26f`。
+  客户端仍保留 `{{SESSION_TITLE}}` 替换逻辑（兼容旧版本生成的模板与用户自定义模板，
+  否则占位符会原样出现在提示词里）。宿主的模板缓存改为 mtime 感知，改模板即时生效。
+  弹窗左栏的交接对象卡片、阈值表不受影响（仍随目标会话渲染）。
+
+### 修复
+
+- **「新建会话几秒后自动退出」的第二条根因链**（用户桌面实测复现）：宿主对新会话的
+  blank 上报可能缺失/滞后，此时 wire 里会出现一条 blank=false、turns=null 的行——
+  此前的挂起转正逻辑看到会话「已入列」就提前撤销了挂起保护，窗格相位掉回 active、
+  被嵌入探测当作装载失败拆掉。现在转正从严：**只有会话真正有了轮次（turns > 0）
+  才移出挂起保护**（或关闭窗格时清理）；hero 判定也分级处理 turns 缺失（缺失 +
+  挂起表 → 维持 hero；缺失 + 非挂起 → 普通会话渲染，不乱套新建页）。
+- **「新建会话自动退出」的真正元凶：第二条无保护的窗格修剪路径**（用户诊断环定位）：
+  工作区视图里还残留一条早期版本的修剪 effect，用会话列表判断且无挂起保护——新建空白
+  被 stub 过滤挡在列表外，每次数据轮询都被它无痕扫掉。已删除该冗余路径，窗格清理收敛到
+  根级一处（保护 + 僵尸清扫 + 全套留痕）。此前多轮修复在测试里"通过"而用户桌面持续失败，
+  是因为该 effect 在零会话环境早退、测试环境永远踩不到——发版前测试必须覆盖列表非空分支。
+- **「发消息后新建页与对话内容交叠」**：首条消息发出、宿主回复都已渲染，wire 的
+  turns/blank 仍在滞后窗口内，窗格停留在 hero 相位。现在 NativePane 在 hero 相位检测
+  工厂输出里的对话行——出现即翻转相位（空白 hero 页没有消息行元素，不会误触发），比
+  wire 快且不受投影滞后影响。
+- **僵尸窗格自愈**：挂起保护意外丢失时窗格会卡在「有 id 的空态」——连续两轮既不在
+  wire 也不在挂起表的 id 自动丢弃并留痕，窗格回到干净的可点击空态。
+
+## [0.20.0] — 2026-12-12
+
+### 适配（DSH 0.3.0-alpha.1，2026-12-11 发布）
+
+- **投影读取面迁移**：宿主 0.3.0 把 `dsh-session-projection` 的运行时状态管理拆进 SessionData，
+  三个旧读面随之变化——`sessionQuery.inspectSession` **移除**、
+  `sessionProjectionCache.cachedSnapshot` **移除**（缓存改为给 SessionData 播种的检查点行）、
+  `sessionProjections.snapshot` **弃用**（新读面 `getProjections(session | data, keys)`）。
+  插件改为统一走 `observeSession(id, { projectionMode: 'all' })`：该入口 0.2.2-rc.1 起就存在，
+  活/冷会话同一入口，observation 自带注册表全量客户端键的一致切面，宿主还自带按 revision 的
+  prepared 缓存（冷读不再需要插件自己做缓存快路径）。lease 用完必须释放，否则宿主的 prepared
+  条目会被钉住。observation 缺投影时（注册表晚挂载等）用 `getProjections(obs.data, keys)` 按
+  0.3.0 读面补读；比引擎下限更老的宿主仍走 cachedSnapshot + inspectSession 兜底。
+- **会话日志文件发现代号无关化**：目录扫描原先写死 `session.v4.jsonl.zstd`，改为按
+  `session.vN.jsonl[.zstd]` 正则取最高代号。0.3.0 仍写 v4（`SESSION_FORMAT_VERSION = 4`，
+  已按 `@deepseek-ai/dsh-session@0.3.0-alpha.1` 包源码核对），但宿主将来 bump 到 v5 时
+  冷日志统计不再静默失明。
+- **`capabilities.sessionReadFace`**：新增诊断字段（`observeSession` | `inspectSession`），
+  overview 与 capabilities 两个接口都带，远程排障时能直接核对实际生效的读面。
+
+### 核实（对照 npm 上 0.3.0-alpha.1 真实包源码）
+
+- `@deepseek-ai/dsh-session-query@0.3.0-alpha.1`：`observeSession(sessionId, options)` 返回
+  `SessionObservation`（`header / cursor / projections? / data`，`[Symbol.dispose]` 释放）；
+  `inspectSession` 已不存在；`listSessions / readSession / readTitle / filterSessions` 不变。
+- `@deepseek-ai/dsh-session-projection@0.3.0-alpha.1`：`getProjections(subject, keys)` 为正读面，
+  `snapshot` / `snapshotData` 弃用包装；`summaryKeys()` 不变；服务声明 `inject = ['sessionData']`。
+- `@deepseek-ai/dsh-session-projection-cache@0.3.0-alpha.1`：`cachedSnapshot` 已移除，只剩
+  `checkpointRowsFor(data)` / `checkpointRowsForHeader(header)` 供 SessionData 播种。
+- `@deepseek-ai/dsh-session@0.3.0-alpha.1`：`SESSION_FORMAT_VERSION = 4`（无格式升级）；
+  `sessions` 服务仍在（`sessionQuery` 注入它）；`SessionOrigin = 'subagent' | 'side' | 'rewind'`
+  —— 0.3.0 新增 `'side'`（实验性侧栏对话），这类会话无 `parentSession`、无 cwd，会以
+  「未分组」出现在矩阵里，不影响现有分组逻辑。
+- `@deepseek-ai/dsh-client-ui-layout@0.3.0-alpha.1`：main 槽 + 面板注册模型不变，客户端半区无需改动。
+- 未受影响的破坏性变更：`agent-loop` 工厂方法移除（本插件不创建 Agent，不触碰 `ctx.agents`）。
+
 ## [0.19.4] — 2026-12-05
 
 ### 修复

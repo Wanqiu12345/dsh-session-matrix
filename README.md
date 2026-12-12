@@ -128,7 +128,15 @@ Esc、右上角 ×、点遮罩都能关。内容按类型走最适合的渲染�
 > （`slot 'rightbar.session' is not declared by this entry's children`），
 > 所以这里是"用同一套数据、借浏览器原生渲染器"，不是把原生面板整块搬过来。
 
-![工作区空态：进入时不自动占用窗格，由你从左侧挑选](./docs/02-workspace-empty.png)
+![工作区空态：进入时不自动占用窗格，由你从左侧挑选；0.21.0 起空态还带「新建会话」按钮](./docs/02-workspace-empty.png)
+
+> **0.21.0 新增：空态新建会话（面板内嵌原生新建页）。** 空窗格引导位上有显眼的
+> 「新建会话」按钮（强调色描边大按钮）。点击在**面板内**打开原生新建页——就是原生主视图上
+> 那个带鲸鱼 logo、可以选择**工作区**和**对话模式**（含 0.3.0 聊天模式）的页面，与原生「新会话」
+> 同一组件同一状态，只是嵌在窗格里、不离开插件；发出第一条消息后自动变成正常对话视图。
+> 连点多个分栏的按钮，新建页出现在你点击的那个分栏（复用同一空白会话时自动挪移）。
+> 走宿主 `uiWorkspace.connectWorkspace`（已核对 0.3.0 源码：只创建/复用，无导航动作），
+> 0.2.2-rc.1 起就支持，并做运行时探测：老宿主上按钮自动隐藏，退回纯引导。
 
 ![三栏原生会话并排：消息流、工具调用与 composer 都是 DSH 原生的](./docs/02-workspace.png)
 
@@ -299,11 +307,17 @@ dsh plugin --profile web update dsh-session-matrix@latest
 
 | 项 | 值 |
 |:--|:--|
-| DeepSeek Harness | `>= 0.2.2-rc.1`（`dsh.compatibility.dshReleases`） |
+| DeepSeek Harness | `>= 0.2.2-rc.1`（`dsh.compatibility.dshReleases`）；**0.3.0-alpha.1+ 已适配** |
 | Node.js | `^22.19.0` 或 `>= 24` |
-| 实测 | DSH `0.2.2-rc.x`，Windows 11；macOS 已由用户实机装用 |
+| 实测 | DSH `0.2.2-rc.x`，Windows 11；macOS 已由用户实机装用；0.3.0-alpha.1 读取面按官方包源码核对适配 |
 | 运行时依赖 | 无（三个 JS 模块 + 一个提示词模板，无构建） |
 | 宿主服务 | `webServer`、`sessionQuery`、`sessions`、`connection`（缺 `connection` 时接口不注册） |
+
+> **0.3.0 适配说明**：宿主把投影运行时状态拆进 SessionData 后，`sessionQuery.inspectSession` 与
+> `sessionProjectionCache.cachedSnapshot` 被移除、`sessionProjections.snapshot` 弃用。插件统一改走
+> `observeSession`（0.2.2-rc.1 起就存在，活/冷会话同一入口，宿主自带按 revision 的 prepared 缓存），
+> 投影注册表在 0.3.0+ 用新读面 `getProjections`，旧宿主仍走 `snapshot`。一份代码同时跑
+> 0.2.2–0.3.x；`capabilities.sessionReadFace` 字段可远程核对实际生效的读面。
 
 ## 安全
 
