@@ -2,57 +2,7 @@
 
 按 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 组织，版本号遵循语义化。
 
-## [0.21.3] — 2026-12-13
-
-### 修复
-
-- **「面板内新建会话时选了工作区，对话仍落到默认工作区」**：嵌入新建页的工作区下拉
-  此前只改 UI 状态——宿主工厂契约（`WorkspaceSelectedHandler`）要求实现方
-  `onWorkspaceSelected(workspaceId, adopt)`「解析所选工作区的空白会话并显示到本处」，
-  主视图的实现是 `openWorkspace → replaceMain`，而嵌入窗格没传这个回调，选择被静默
-  丢弃，消息仍发进 `connectWorkspace` 创建时所在的工作区。修复：实现嵌入版等价语义——
-  `connectWorkspace(所选工作区)` 解析（复用/新建）该工作区的空白会话 → 换格显示 →
-  `adopt(newId)` 搬运 composer 草稿 → 挂起表迁移（旧空白退回原工作区供后续复用，
-  新会话继承豁免，项目名同步）。
-  - **adopt 时序**：宿主 `moveDraft` 要求新会话已有 sessions-store binding（打开态）；
-    主视图是 replaceMain 先开再调，嵌入窗格换格靠 React 异步挂载——用临时 retain
-    先行打开（窗格稍后自己 retain，引用计数安全），adopt 完成即释放。
-  - **挪移边界**：所选工作区的空白会话已显示在别的窗格时挪移过来（与 create-move
-    同语义），不产生双格同会话。
-  - 失败路径：宿主拒绝（如工作区不可用）时通知 + 抛回工厂，下拉回弹到当前工作区；
-    诊断环新增 `workspace-pick`/`workspace-pick-move`/`workspace-pick-failed`。
-  - 0.3.0-rc.1 隔离环境 e2e（注册表注入双工作区）实测：选 second-workspace →
-    窗格换格 + chip 显示所选工作区 + `workspace-pick` trace；发消息后宿主注册表
-    `workspace.json` 确认会话归属 second-workspace 而非默认工作区。
-
 ## [0.21.2] — 2026-12-13
-
-> **这是 0.19.4 之后的首个稳定发布。** 0.20.0–0.21.1 期间的核心改动在此做一次汇总；
-> 各版本的完整条目见下方对应小节。
-
-### 自 0.19.4 以来的累积变化
-
-- **DSH 0.3.0 全面适配（0.20.0）**：投影读取迁移到 `sessionQuery.observeSession`
-  （0.3.0 唯一存续的读取面）+ `sessionProjections.getProjections`；旧宿主自动回退
-  `snapshot`/`inspectSession`，`capabilities.sessionReadFace` 报告当前生效面。
-  桌面 0.2.2-rc.x、npm 0.3.0/0.3.0-rc.1 三端实测兼容。
-- **空态新建会话（0.21.0）**：空窗格新增「新建会话」大按钮，面板内嵌**原生新建页**
-  （鲸鱼/工作区下拉/对话模式选择器/composer），不离开插件；点击哪个分栏就落在哪个分栏，
-  复用已有空白会话而不重复新建；挂起表 localStorage 持久化，跨刷新恢复。
-- **「新建会话自动退出」根因修复（0.21.0）**：blank 会话按 hero 相位渲染（宿主对
-  blank + active 画的是不可用态）；移除工作区视图里第二条无保护的窗格修剪 effect
-  （自动退出的真凶）；修剪集中在单一有 trace、有挂起表保护的位置。
-- **「发消息后新建页与对话交叠」系列修复（0.21.1 → 0.21.2）**：相位翻转不再依赖
-  wire 的滞后 turns/blank——0.21.1 用对话特征信号（消息行元素/用量文本）实时自愈；
-  0.21.2 升级为**发送意图确认**：composer 清空即翻转（Enter 后实测 344ms，模型思考
-  期间就切走，不再等回复）；并修复桌面端翻转后已发送文本残留回输入框的问题
-  （3 秒窗口内精确匹配清空）。
-- **通用交接提示词净化（0.21.0/0.21.1）**：正文不再携带会话标题与协议版本行
-  （占位符仅 HANDOFF_ID/DATE；旧模板的 `{{SESSION_TITLE}}` 渲染端仍兼容替换），
-  宿主模板缓存 mtime 感知。
-- **诊断体系**：`window.__SMX_DEBUG__()` 诊断环（最近 80 条全生命周期 trace，
-  含 `live-send`/`live-turn`/`pane-phase-flip`/`composer-residue-clear` 等），
-  远程定位不再靠猜。
 
 ### 修复
 
@@ -67,13 +17,6 @@
   - 0.3.0-rc.1 隔离环境 e2e 实测：Enter 后 **344ms** 完成翻转（此刻 wire 的 turns 仍为
     null、回复尚未渲染），诊断环 `reason=send-confirmed`，3 秒与 20 秒采样均稳定 active
     不回退；插件测试套件全绿。
-- **「发送后已发出的消息残留回输入框」（桌面端实测）**：翻转相位会重挂载工厂输出，桌面端
-  宿主此刻会把刚发送的文本从会话草稿态恢复回 composer（npm rc.1 环境不复现，属宿主差异）。
-  修复：发送确认时投递**残留清理任务**（跨 effect 生存，存 ref），独立 effect 在 3 秒窗口
-  内以 120ms 轮询检查 composer——内容与刚发送文本**完全相等**即用 React 兼容方式清空
-  （textarea 走 native setter + input 事件，宿主 onChange/草稿态一并清掉；contenteditable
-  走 execCommand）。只认完全相等：用户已开始输入新消息（内容不同）绝不会被清。e2e 实测
-  注入残留后 ≤500ms 清空；诊断环新增 `composer-residue-clear` 事件可远程取证。
 
 ## [0.21.1] — 2026-12-13
 
