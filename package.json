@@ -1,6 +1,6 @@
 {
   "name": "dsh-session-matrix",
-  "version": "0.21.0",
+  "version": "0.21.1",
   "description": "A multi-session console for DeepSeek Harness: native panes side by side, a parentSession agent graph, a peak/off-peak cost badge, context-compaction warnings, in-pane file and link preview, and a handoff protocol.",
   "keywords": [
     "deepseek-harness",
