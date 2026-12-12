@@ -1,6 +1,6 @@
 {
   "name": "dsh-session-matrix",
-  "version": "0.21.2",
+  "version": "0.21.3",
   "description": "A multi-session console for DeepSeek Harness 0.3.0: create native sessions in-pane, run panes side by side with an agent graph, a peak/off-peak cost badge, compaction warnings, in-pane preview, and a handoff protocol.",
   "keywords": [
     "deepseek-harness",

@@ -2,6 +2,29 @@
 
 按 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 组织，版本号遵循语义化。
 
+## [0.21.3] — 2026-12-13
+
+### 修复
+
+- **「面板内新建会话时选了工作区，对话仍落到默认工作区」**：嵌入新建页的工作区下拉
+  此前只改 UI 状态——宿主工厂契约（`WorkspaceSelectedHandler`）要求实现方
+  `onWorkspaceSelected(workspaceId, adopt)`「解析所选工作区的空白会话并显示到本处」，
+  主视图的实现是 `openWorkspace → replaceMain`，而嵌入窗格没传这个回调，选择被静默
+  丢弃，消息仍发进 `connectWorkspace` 创建时所在的工作区。修复：实现嵌入版等价语义——
+  `connectWorkspace(所选工作区)` 解析（复用/新建）该工作区的空白会话 → 换格显示 →
+  `adopt(newId)` 搬运 composer 草稿 → 挂起表迁移（旧空白退回原工作区供后续复用，
+  新会话继承豁免，项目名同步）。
+  - **adopt 时序**：宿主 `moveDraft` 要求新会话已有 sessions-store binding（打开态）；
+    主视图是 replaceMain 先开再调，嵌入窗格换格靠 React 异步挂载——用临时 retain
+    先行打开（窗格稍后自己 retain，引用计数安全），adopt 完成即释放。
+  - **挪移边界**：所选工作区的空白会话已显示在别的窗格时挪移过来（与 create-move
+    同语义），不产生双格同会话。
+  - 失败路径：宿主拒绝（如工作区不可用）时通知 + 抛回工厂，下拉回弹到当前工作区；
+    诊断环新增 `workspace-pick`/`workspace-pick-move`/`workspace-pick-failed`。
+  - 0.3.0-rc.1 隔离环境 e2e（注册表注入双工作区）实测：选 second-workspace →
+    窗格换格 + chip 显示所选工作区 + `workspace-pick` trace；发消息后宿主注册表
+    `workspace.json` 确认会话归属 second-workspace 而非默认工作区。
+
 ## [0.21.2] — 2026-12-13
 
 > **这是 0.19.4 之后的首个稳定发布。** 0.20.0–0.21.1 期间的核心改动在此做一次汇总；

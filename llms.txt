@@ -43,7 +43,8 @@ If you only run one session, you do not need this.
 ## Facts
 
 - Package: `dsh-session-matrix` (npm), display name 会话矩阵工作台 / Session Matrix.
-- Current version: 0.21.2. Published: 0.19.0, 0.19.2, 0.19.3, 0.19.4, 0.20.0, 0.21.0, 0.21.1
+- Current version: 0.21.3. Published: 0.19.0, 0.19.2, 0.19.3, 0.19.4, 0.20.0, 0.21.0, 0.21.1,
+  0.21.2
   (0.19.1 never released;
   its in-pane file preview shipped inside 0.19.2 — do not describe a 0.19.1 step). 0.19.4 is a
   correctness release: make-up workdays that fall on a weekend are off-peak (weekends are always
@@ -66,7 +67,13 @@ If you only run one session, you do not need this.
   flipping within ~0.3s while the model is still thinking), with factory-rendered message rows /
   usage footer text kept as the fallback detection. 0.21.2 also clears composer residue after the
   phase flip: some hosts restore the just-sent text from the session draft state when the factory
-  remounts, so an exact-match clear task runs for a short window post-flip. The handoff prompt no
+  remounts, so an exact-match clear task runs for a short window post-flip. 0.21.3 wires the
+  embedded hero's workspace picker to the host `WorkspaceSelectedHandler` contract: picking a
+  workspace resolves that workspace's blank session via `connectWorkspace`, swaps it into the
+  pane (moving it across panes if already shown), migrates the pending entry, and calls the
+  host `adopt` to carry the composer draft — a pre-temporary retain supplies the sessions-store
+  binding `moveDraft` requires. Without it the pick was silently dropped and the first message
+  landed in the workspace the session was created in. The handoff prompt no
   longer carries the session title or a protocol version heading
   (placeholders: HANDOFF_ID/DATE; the client still replaces {{SESSION_TITLE}} for older/custom
   templates); the host template cache is mtime-aware.
