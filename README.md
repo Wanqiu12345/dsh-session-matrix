@@ -4,14 +4,14 @@
 
 <h1 align="center">DSH Session Matrix</h1>
 
-<p align="center"><b>会话矩阵工作台</b> — 给 DeepSeek Harness 的多智能体、多会话工作台：并行窗格 · 峰谷价提醒 · 上下文压缩预警</p>
+<p align="center"><b>会话矩阵工作台</b> — 给 DeepSeek Harness 的多智能体、多会话工作台：面板内一键新建会话 · 并行窗格 · 峰谷价提醒 · 上下文压缩预警（已适配 DSH 0.3.0）</p>
 
 <p align="center">
   <a href="https://www.npmjs.com/package/dsh-session-matrix"><img src="https://img.shields.io/npm/v/dsh-session-matrix?label=npm&color=blue" alt="npm"></a>
   <a href="https://github.com/Wanqiu12345/dsh-session-matrix/actions/workflows/ci.yml"><img src="https://github.com/Wanqiu12345/dsh-session-matrix/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT"></a>
   <a href="https://dsh.market/"><img src="https://raw.githubusercontent.com/2BingLing/dsh-market/master/assets/readme/badge-listed-zh.svg" alt="DSH Market"></a>
-  <img src="https://img.shields.io/badge/DSH-%E2%89%A50.2.2--rc.1-8a2be2" alt="DSH >= 0.2.2-rc.1">
+  <img src="https://img.shields.io/badge/DSH-0.2.2--rc.1%2B%20%2F%200.3.0-8a2be2" alt="DSH 0.2.2-rc.1+ / 0.3.0">
   <img src="https://img.shields.io/badge/runtime%20deps-0-brightgreen" alt="no runtime deps">
 </p>
 
@@ -49,6 +49,7 @@
 | **顶部两个标签** | `工作区`（原生会话，默认两栏）· `智能体脉络`（主子 Agent 神经链路） |
 | **右上角** | 一个 **通用交接提示词** 按钮。旁边的小圆点在会话达到「注意」或「建议交接」时点亮 |
 | **会话里的文件路径** | 点一下就地预览，不用切去原生右栏（0.19.2 起，详见 [文件预览](#preview)） |
+| **空窗格的「新建会话」** | 面板内嵌原生新建页，点哪个分栏就落在哪个分栏，全程不离开插件（0.21.0 起，详见 [工作区](#workspace)） |
 
 面板里能同时看几个会话在跑、子代理挂在谁下面、谁快到压缩点。不改 DSH 核心代码，只用公开的 Cordis 服务与 slot 扩展点。
 
