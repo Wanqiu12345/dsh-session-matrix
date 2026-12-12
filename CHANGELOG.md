@@ -17,6 +17,13 @@
   - 0.3.0-rc.1 隔离环境 e2e 实测：Enter 后 **344ms** 完成翻转（此刻 wire 的 turns 仍为
     null、回复尚未渲染），诊断环 `reason=send-confirmed`，3 秒与 20 秒采样均稳定 active
     不回退；插件测试套件全绿。
+- **「发送后已发出的消息残留回输入框」（桌面端实测）**：翻转相位会重挂载工厂输出，桌面端
+  宿主此刻会把刚发送的文本从会话草稿态恢复回 composer（npm rc.1 环境不复现，属宿主差异）。
+  修复：发送确认时投递**残留清理任务**（跨 effect 生存，存 ref），独立 effect 在 3 秒窗口
+  内以 120ms 轮询检查 composer——内容与刚发送文本**完全相等**即用 React 兼容方式清空
+  （textarea 走 native setter + input 事件，宿主 onChange/草稿态一并清掉；contenteditable
+  走 execCommand）。只认完全相等：用户已开始输入新消息（内容不同）绝不会被清。e2e 实测
+  注入残留后 ≤500ms 清空；诊断环新增 `composer-residue-clear` 事件可远程取证。
 
 ## [0.21.1] — 2026-12-13
 
