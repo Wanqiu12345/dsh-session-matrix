@@ -313,6 +313,30 @@ async function hit(routes, path, query = '') {
 
 async function main() {
   const fixture = loadFixture()
+
+  /**
+   * Wait until the background log-stat job has landed, then return that payload.
+   *
+   * 0.21.4 made the first overview answer **before** log parsing (a cold round
+   * of a dozen 13–20 MB logs used to block the panel's first paint for seconds).
+   * Assertions that need compaction counts / peak buckets must therefore wait
+   * for `stats.pending`/`stats.backlog` to drain, exactly like the client's
+   * follow-up poll does.
+   * @param routes - plugin route table.
+   * @returns the settled overview payload.
+   */
+  async function settle(routes) {
+    let last = null
+    for (let i = 0; i < 80; i += 1) {
+      last = await hit(routes, '/api/session-matrix/overview', 'refresh=1')
+      const st = last.body.stats ?? {}
+      // payload 只报 `pending`（真缺口）与 `backlog`（预算延后）：两者为 0 即已补齐
+      const busy = (st.pending ?? 0) > 0 || (st.backlog ?? 0) > 0
+      if (!busy) return last
+      await new Promise(r => setTimeout(r, 60))
+    }
+    return last
+  }
   const pass = []
   const fail = []
 
@@ -377,7 +401,14 @@ async function main() {
     assert.ok(caps.body.projectionKeys.includes('contextTimeline'))
   })
 
-  const overview = await hit(routes, '/api/session-matrix/overview')
+  const firstPaint = await hit(routes, '/api/session-matrix/overview')
+  check('first overview answers before log stats land', () => {
+    assert.equal(firstPaint.status, 200)
+    // 首屏必须带 stats 块，客户端据此决定是否补拉；pending>0 表示数字还在路上
+    assert.ok(firstPaint.body.stats, 'payload must carry a stats block')
+    assert.equal(typeof firstPaint.body.stats.pending, 'number')
+  })
+  const overview = await settle(routes)
   const body = overview.body
   const byId = new Map(body.sessions.map(s => [s.id, s]))
 
@@ -596,7 +627,7 @@ async function main() {
   }
   const pressured = makeCtx(pressureFixture)
   apply(pressured.ctx, { prices: false })
-  const pBody = (await hit(pressured.routes, '/api/session-matrix/overview')).body
+  const pBody = (await settle(pressured.routes)).body
   const p = pBody.sessions[0]
 
   check('provider-reported pressure beats the event estimate', () => {
@@ -631,7 +662,7 @@ async function main() {
   }
   const estimateCtx = makeCtx(noPressure)
   apply(estimateCtx.ctx, { prices: false })
-  const estBody = (await hit(estimateCtx.routes, '/api/session-matrix/overview')).body
+  const estBody = (await settle(estimateCtx.routes)).body
 
   check('falls back to the last request prompt when pressure is missing', () => {
     const row = estBody.sessions[0]
@@ -647,7 +678,7 @@ async function main() {
   }]]) }
   const bareCtx = makeCtx(bareTimeline)
   apply(bareCtx.ctx, { prices: false })
-  const bareBody = (await hit(bareCtx.routes, '/api/session-matrix/overview')).body
+  const bareBody = (await settle(bareCtx.routes)).body
 
   check('last resort is the event estimate, labelled as such', () => {
     const row = bareBody.sessions[0]
@@ -713,9 +744,10 @@ async function main() {
 
   const persistence = state.persistence
 
+  const settled = await settle(routes)
   check('persistence answers without a log-file index or zstd', () => {
     assert.ok(persistence.opens > 0, 'no session was read through persistence')
-    const splitSession = body.sessions.find(s => s.costSource === 'log' || s.costSource === 'totals')
+    const splitSession = settled.body.sessions.find(s => s.costSource === 'log' || s.costSource === 'totals')
     assert.ok(splitSession, 'expected a session priced from the split')
   })
 
@@ -723,13 +755,13 @@ async function main() {
   // grows because more sessions are being visited, not because a cache missed.
   for (let round = 0; round < 12; round += 1) {
     const beforeWarm = persistence.opens
-    await hit(routes, '/api/session-matrix/overview', 'refresh=1')
+    await settle(routes)
     if (persistence.opens === beforeWarm) break
   }
 
   await checkAsync('same revision is a cache hit, not a second read', async () => {
     const before = persistence.opens
-    await hit(routes, '/api/session-matrix/overview', 'refresh=1')
+    await settle(routes)
     assert.equal(persistence.opens, before, 'an unchanged revision must not reopen the handle')
   })
 
@@ -737,20 +769,21 @@ async function main() {
     const before = persistence.opens
     persistence.revision = 'r2'
     persistence.sizeBytes += 1024 // 1 KB, far below the old 256 KB throttle
-    await hit(routes, '/api/session-matrix/overview', 'refresh=1')
+    await settle(routes)
     assert.ok(persistence.opens > before, 'a new revision must trigger a read')
   })
 
   await checkAsync('concurrent collects do not double-read one revision', async () => {
     // Warm r3 on one collect, then fire two overlapping collects at r4.
     persistence.revision = 'r3'
-    await hit(routes, '/api/session-matrix/overview', 'refresh=1')
+    await settle(routes)
     persistence.revision = 'r4'
     const before = persistence.opens
     await Promise.all([
       hit(routes, '/api/session-matrix/overview', 'refresh=1'),
       hit(routes, '/api/session-matrix/overview', 'refresh=1'),
     ])
+    await settle(routes)
     const reads = persistence.opens - before
     // Two collects run concurrently; without the in-flight map each would open
     // its own handle for the same revision.
@@ -798,7 +831,7 @@ async function main() {
     // 用 0.3.0 的 getProjections(obs.data, keys) 补读。
     const noObs = makeCtx(fixture, { obsNoProjections: true })
     apply(noObs.ctx, { prices: false })
-    const body2 = (await hit(noObs.routes, '/api/session-matrix/overview')).body
+    const body2 = (await settle(noObs.routes)).body
     check('observation 缺投影时用 getProjections 按 data 补读', () => {
       assert.ok(noObs.state.getProjectionsCalls > 0, 'expected getProjections top-ups')
       const sample = body2.sessions.find(s => s.contextAvailable)

@@ -88,6 +88,17 @@ it('只有 checkpoint 的旧格式仍可计数（无 summary 时兜底）', () =
   assert.equal(r.lastCompactionAt, 2000)
 })
 
+it('混装日志：无 id 的旧 checkpoint 不重复计入同次 summary', () => {
+  // 0.3.0 之前的 checkpoint 没有 compactionId；升级后同一会话还会有带 id 的
+  // summary。若把无 id 的 checkpoint 也计数，一次压缩会被算成两次。
+  const r = countCheckpoints([
+    { seq: 0, time: 500, type: 'user/message', data: { source: { kind: 'compact-checkpoint' } } },
+    { seq: 1, time: 1000, type: 'compaction/summary', data: { compactionId: 'new1' } },
+    { seq: 2, time: 1000, type: 'user/message', data: { source: { kind: 'compact-checkpoint', compactionId: 'new1' } } },
+  ])
+  assert.equal(r.compactions, 1, 'summary 与配对 checkpoint 只算一次')
+})
+
 it('普通用户消息与 checkpoint 区分', () => {
   const r = countCheckpoints([
     { seq: 0, time: 1000, type: 'user/message', data: { content: 'hi', source: { kind: 'user' } } },
