@@ -337,6 +337,37 @@ async function main() {
     }
     return last
   }
+  /**
+   * Deterministic wait for a predicate, capped at `ms`. The background log
+   * task reports pending=0 once every session *has* stats — even when those
+   * stats are stale after a revision bump — so settle() cannot observe an
+   * in-flight re-read. Assertions about read counts must wait on the read
+   * counter itself, not on pending.
+   */
+  async function waitFor(predicate, ms = 3000) {
+    const deadline = Date.now() + ms
+    for (;;) {
+      if (predicate()) return true
+      if (Date.now() > deadline) return false
+      await new Promise(r => setTimeout(r, 20))
+    }
+  }
+  /**
+   * Let the single-flight background log job finish: sample the persistence
+   * read counter until it stops moving (the fake reads are in-memory, so a
+   * quiet 120 ms means the round is done). Call before bumping the revision
+   * again, or a stale job's cache hits will shadow the new revision.
+   */
+  async function drainLogJob() {
+    let last = -1
+    const deadline = Date.now() + 3000
+    for (;;) {
+      await new Promise(r => setTimeout(r, 120))
+      if (persistence.opens === last) return
+      last = persistence.opens
+      if (Date.now() > deadline) return
+    }
+  }
   const pass = []
   const fail = []
 
@@ -766,24 +797,36 @@ async function main() {
   })
 
   await checkAsync('a revision bump re-reads even when the log barely grew', async () => {
+    await drainLogJob() // 上一轮的后台任务必须先收尾，否则它的缓存命中会盖住这次修订号变更
     const before = persistence.opens
     persistence.revision = 'r2'
     persistence.sizeBytes += 1024 // 1 KB, far below the old 256 KB throttle
-    await settle(routes)
+    // The log task only runs when a collect schedules it, and pending reads 0
+    // as soon as stats merely exist (stale or not) — so keep collecting until
+    // the read counter itself moves; that is the behaviour under test.
+    for (let i = 0; i < 60 && persistence.opens <= before; i += 1) {
+      await settle(routes)
+      if (persistence.opens > before) break
+      await new Promise(r => setTimeout(r, 30))
+    }
     assert.ok(persistence.opens > before, 'a new revision must trigger a read')
+    await drainLogJob()
   })
 
   await checkAsync('concurrent collects do not double-read one revision', async () => {
     // Warm r3 on one collect, then fire two overlapping collects at r4.
     persistence.revision = 'r3'
     await settle(routes)
+    await drainLogJob()
     persistence.revision = 'r4'
     const before = persistence.opens
     await Promise.all([
       hit(routes, '/api/session-matrix/overview', 'refresh=1'),
       hit(routes, '/api/session-matrix/overview', 'refresh=1'),
     ])
+    assert.ok(await waitFor(() => persistence.opens > before), 'a new revision must be read at least once')
     await settle(routes)
+    await drainLogJob()
     const reads = persistence.opens - before
     // Two collects run concurrently; without the in-flight map each would open
     // its own handle for the same revision.
