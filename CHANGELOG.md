@@ -2,6 +2,21 @@
 
 按 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 组织，版本号遵循语义化。
 
+## [0.21.5] — 2026-12-24
+
+### 修复
+
+- **兼容 Cordis 0.4 关联服务键**：官方 `0.4.0-alpha.1` 起关联服务键由 `remote.<namespace>` 改为 `remote:<namespace>`（当前版本对旧键静默兼容，后续破坏性版本将移除）。文件预览与「打开所在文件夹」改为优先取 `remote:workspaceFiles` / `remote:session`，旧宿主自动回退 `remote.workspaceFiles` / `remote.session`，一个安装包跨 0.2.2 / 0.3.x / 0.4.x 通用。
+- **文档口径对齐**：README 与 llms.txt 中「压缩次数」的来源说明从 `compact-checkpoint` 更正为 0.21.4 实际采用的 `compaction/summary` 成功事务（按 `compactionId` 去重），并注明 `compaction/prune` 单列、不并入压缩次数与风险判定；`docs/31-功能全览.md` 补入 0.21.4 KV 缓存过期提示，并订正日志预算（12 文件 / 64 MB）与模块数（三个 JS 模块）。
+
+### 新增
+
+- **服务键兼容性回归测试**：`test/remote-service-keys.test.mjs`（8 条），验证新键优先、旧键兜底、异常吞掉与静态防回归。
+
+### 兼容性核查
+
+- 逐条核对官方 `0.3.0-rc.2`～`rc.5`、`0.4.0-alpha.1` 升级指南：`ctx.on()` 第三参数布尔简写改 `EventOptions` 只影响三参数调用（本插件均为两参数）；`session/page` 移除、`compaction-basic` 检查点文本格式、`AgentFactory.start`、子代理结构化输出、`workflow`/`Ralph` 移除等均不涉及本插件。
+
 ## [0.21.4] — 2026-12-13
 
 ### 新增

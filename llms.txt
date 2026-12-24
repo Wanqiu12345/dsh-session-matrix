@@ -43,8 +43,8 @@ If you only run one session, you do not need this.
 ## Facts
 
 - Package: `dsh-session-matrix` (npm), display name 会话矩阵工作台 / Session Matrix.
-- Current version: 0.21.4. Published: 0.19.0, 0.19.2, 0.19.3, 0.19.4, 0.20.0, 0.21.0, 0.21.1,
-  0.21.2, 0.21.3
+- Current version: 0.21.5. Published: 0.19.0, 0.19.2, 0.19.3, 0.19.4, 0.20.0, 0.21.0, 0.21.1,
+  0.21.2, 0.21.3, 0.21.4, 0.21.5
   (0.19.1 never released;
   its in-pane file preview shipped inside 0.19.2 — do not describe a 0.19.1 step). 0.19.4 is a
   correctness release: make-up workdays that fall on a weekend are off-peak (weekends are always
@@ -97,6 +97,10 @@ If you only run one session, you do not need this.
   longer carries the session title or a protocol version heading
   (placeholders: HANDOFF_ID/DATE; the client still replaces {{SESSION_TITLE}} for older/custom
   templates); the host template cache is mtime-aware.
+- 0.21.5 compatibility: Cordis 0.4 associated service keys use `:` (`remote:workspaceFiles`,
+  `remote:session`); the client tries those first and falls back to dotted keys on older hosts,
+  so one build covers 0.2.2 / 0.3.x / 0.4.0-alpha.1. The three `ctx.on()` subscriptions use two
+  arguments only, so the 0.4.0 EventOptions change for a boolean third argument does not apply.
 - License: MIT. Runtime dependencies: none. Three small ES modules plus a prompt template, no build step.
 - Requires DSH `>= 0.2.2-rc.1`, Node `^22.19.0` or `>= 24`. DSH 0.3.0-alpha.1+ is supported: the
   plugin reads projections through `sessionQuery.observeSession` (the one face that survives 0.3.0,
@@ -118,9 +122,11 @@ If you only run one session, you do not need this.
   788,480 tokens (75.2%) for a 1,048,576 window with 256,000 reserved. An earlier estimate
   (`min(window × 80%, window − output − 64K)`) warned too early and was removed. Watch line = point × 80%,
   critical line = point × 92%. This is a warning only; it does not expand context or stop compaction.
-- Handoff advice also counts compactions from `compact-checkpoint` markers in session logs: 0 compactions
-  at the critical line = "first approach", still usable, no handoff pushed; 1–2 = advise handoff; 3+ =
-  strongly advise. Compaction counts that cannot be read are labelled "unknown", never guessed.
+- Handoff advice also counts real compactions from `compaction/summary` events in session logs
+  (deduplicated by `compactionId`); `compaction/prune` tool-result trims are reported separately and
+  never counted as compactions or fed into the risk matrix. 0 compactions at the critical line =
+  "first approach", still usable, no handoff pushed; 1–2 = advise handoff; 3+ = strongly advise.
+  Compaction counts that cannot be read are labelled "unknown", never guessed.
 - Update check: a `vX ↑` chip appears in the header when npm has a newer version and opens the plugin
   details page (old hosts that cannot navigate fall back to the Releases page). It runs once when the
   panel opens, then every 6 hours, is silent on failure, and `DSH_SESSION_MATRIX_UPDATE_CHECK=off`

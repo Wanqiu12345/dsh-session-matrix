@@ -194,7 +194,8 @@ pressureBudget = messageBudget − policy.headroomTokens      # headroom 默认 
 ### 占用率之外：压缩次数才是「要不要交接」的依据
 
 占用率只回答「离压缩点还有多远」；是否值得交接，看的是这个会话**已经压缩过几次**。
-DSH 每次压缩都会在会话里留下一个检查点（`compact-checkpoint`），插件从会话日志里把它们数出来：
+DSH 每次成功压缩都会写一条 `compaction/summary` 事件（按 `compactionId` 去重），插件据此数真实压缩次数；
+`compaction/prune`（工具结果裁剪）单列显示，一次裁剪可产生多条事件，**不并入压缩次数，也不参与下面的风险判定**：
 
 | 压缩次数 | 到达临界线时 |
 |:--|:--|
