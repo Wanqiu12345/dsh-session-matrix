@@ -2,6 +2,38 @@
 
 按 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 组织，版本号遵循语义化。
 
+## [0.21.7] — 2026-12-26
+
+> 原 0.21.6（2027 节假日修复）未单独发布，与 0.21.7（DSH 0.4.x 兼容修复）合并为本版。
+
+### 修复
+
+- **补齐 2027 年法定节假日日历（实际计费逻辑）**：依据国务院办公厅《关于2027年部分节假日安排的通知》（国办发明电〔2026〕10号，2026-11-05 公布，含「2月5日应为周五」脚注更正），补齐元旦 1/1–1/3、春节 2/5–2/13、清明 4/3–4/5、劳动节 5/1–5/5、端午 6/9、中秋 9/15、国庆 10/1–10/7 共 29 天，以及 5 个调休上班日（1/31、2/14、5/8、9/26、10/9，仅作记录，仍按周末谷时）。此前节假日表只有 2026 年，2027 年落在工作日的法定节假日（元旦、端午、中秋等）会被误按峰时 ×2 计费。
+- **未覆盖年份显式提示数据不完整**：`tariffOf()` / `calendarCoverageFor()` 返回 `covered` 与覆盖年份范围；`splitUsageEvents()` 返回 `uncoveredYears`；payload 的 `pricing.holidayCalendar` 与会话行 `costUncoveredYears` / `costCalendarIncomplete` 透传覆盖率。顶栏峰谷徽标在未覆盖年份加 `?` 与虚线边框并给出说明，预估费用与范围合计同样标注「数据不完整」，不再静默按普通工作日给出看似准确的估算。
+- **「打开所在文件夹」适配新宿主**：`session/openWorkspacePath` 自 DSH 0.2.3-alpha.3 起迁到 `desktopFiles/open`（参数不变，0.4.0-alpha.1 已彻底移除旧方法）。插件新增 `revealFace()`：优先 `remote:desktopFiles` / `remote.desktopFiles` 的 `open({ path, action: 'reveal' })` 与 `canOpen()`，旧宿主（≤0.2.3-alpha.2）回退 `remote:session.openWorkspacePath` / `canOpenWorkspacePath`，两条链路都做 `remote:` / `remote.` 双键与 carrier namespace 兜底。
+- **兼容声明补齐**：`package.json` 的 `dsh.compatibility.dshReleases` 增加 `"0.4.0-alpha.1+": "compatible"`。已核实宿主门禁（`plugin-compatibility.ts`，0.3.0-rc.5 与 0.4.0-alpha.1 相同）只解析 `engines.dsh` 并以 `includePrerelease` 匹配，`dshReleases` 仅作目录元数据；`>=0.2.2-rc.1` 本就放行 0.4.0-alpha.1。
+- **审核修正（Host 管线与顶栏倒计时）**：Host 两处 `LOG_SPLITS` 落盘补上 `uncoveredYears`（原遗漏导致 `costCalendarIncomplete` 恒为 false、未覆盖提示实际不出现，新增 Host 端到端测试锁死）；顶栏 `peakSwitch()` 只认峰谷变化，不再把跨年进入未覆盖年份当成「X 后进入峰时」，当前或下一次切换落在未覆盖年份时不显示倒计时，覆盖年份文案统一为 `2026–2027`。
+
+### 重构
+
+- **日历数据与峰谷判断解耦**：新增纯数据模块 `lib/holiday-calendar.js`（按年存放国务院通知原文出处、放假日期、调休日期与 `COVERAGE` 元数据）及 `scripts/sync-calendar.mjs`。`lib/usage-split.js` 只消费规则与覆盖率，`lib/client.js` 消费自动生成的同款日历快照；`test/holiday-calendar.test.mjs` 校验两处数据零漂移，并逐日比对顶栏与计费判定。新增年份只需补一条日历数据，不再改计费核心或 UI 逻辑。运行时模块数由 3 变为 4。
+
+### 新增
+
+- `test/holiday-calendar.test.mjs`（20 条）：2027 七个节假日逐日全天谷时、普通工作日/周末、跨年边界（含 UTC 与北京时间跨越）、调休周末、未覆盖年份提示、顶栏与历史费用估算 2026–2028 逐日一致性、跨年覆盖率变化不被当成峰谷切换、未覆盖年份不显示倒计时。
+- `test/remote-service-keys.test.mjs` 扩到 14 条：新增 `revealFace` 行为测试（desktopFiles 优先、旧 session 回退、carrier 兜底、canOpen 缺失时保守显示），并增加整份 `lib/client.js` 语法解析守卫（防止片段抽取式测试漏掉整文件语法错误）；注明单元测试使用模拟面，不替代真实宿主验证。
+- `test/host.test.mjs`（43 条）：新增 `pricing.holidayCalendar` 覆盖元数据检查，以及 2028 事件经 `sessionPersistence` → `LOG_SPLITS` → 会话行 `costUncoveredYears` / `costCalendarIncomplete` 的端到端测试。
+
+### 文档
+
+- README（中/英）、llms.txt、`docs/31-功能全览.md`：补充 2026–2027 年日历来源与未覆盖年份提示、0.4.x 适配说明、真实宿主实测范围与 requirements 表；运行时模块数统一为四个 JS 模块，当前版本与实测宿主信息对齐 0.21.7；「打开所在文件夹」改为 `remote:desktopFiles.open` 口径。
+
+### 真实宿主实测
+
+- **0.4.0-alpha.1**（隔离环境 + Playwright）：插件加载零 JS 报错；多 Pane 嵌入、会话切换、关闭/重开、页面重载、新建会话与工作区下拉换格、智能体脉络、`remote:workspaceFiles.read` 真实文件读取通过；`revealFace()` 解析到真实 `remote:desktopFiles` 且 `canOpen()` 返回 `{ ok: true, value: true }`。
+- **0.3.0-rc.5**（桌面客户端，用户实机）：真实发送消息、发送后 composer 无残留、「打开所在文件夹」在资源管理器定位文件均实测通过。
+- 0.2.2-rc.x 旧链路（≤0.2.3-alpha.2 的 `remote:session.openWorkspacePath` 回退）由未改动的原逻辑与模拟单测覆盖，本轮未在 0.2.2 真实宿主重跑。
+
 ## [0.21.5] — 2026-12-24
 
 ### 修复

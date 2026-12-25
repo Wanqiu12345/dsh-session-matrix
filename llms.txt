@@ -43,8 +43,8 @@ If you only run one session, you do not need this.
 ## Facts
 
 - Package: `dsh-session-matrix` (npm), display name 会话矩阵工作台 / Session Matrix.
-- Current version: 0.21.5. Published: 0.19.0, 0.19.2, 0.19.3, 0.19.4, 0.20.0, 0.21.0, 0.21.1,
-  0.21.2, 0.21.3, 0.21.4, 0.21.5
+- Current version: 0.21.7. Published: 0.19.0, 0.19.2, 0.19.3, 0.19.4, 0.20.0, 0.21.0, 0.21.1,
+  0.21.2, 0.21.3, 0.21.4, 0.21.5, 0.21.7 (0.21.6 was folded into 0.21.7 and never published separately)
   (0.19.1 never released;
   its in-pane file preview shipped inside 0.19.2 — do not describe a 0.19.1 step). 0.19.4 is a
   correctness release: make-up workdays that fall on a weekend are off-peak (weekends are always
@@ -97,11 +97,25 @@ If you only run one session, you do not need this.
   longer carries the session title or a protocol version heading
   (placeholders: HANDOFF_ID/DATE; the client still replaces {{SESSION_TITLE}} for older/custom
   templates); the host template cache is mtime-aware.
-- 0.21.5 compatibility: Cordis 0.4 associated service keys use `:` (`remote:workspaceFiles`,
+- 0.21.7 also carries the 2027 holiday calendar fix (0.21.6 folded in; 29 statutory days from
+  国办发明电〔2026〕10号 plus explicit incomplete-data flags for years outside 2026–2027).
+- 0.21.7 compatibility: the host gate (`packages/boot/app-boot/src/plugin-compatibility.ts` in
+  0.4.0-alpha.1) reads only `engines.dsh` (else `@deepseek-ai/dsh*` peers) with
+  `semver.satisfies(..., { includePrerelease: true })`; `dsh.compatibility.dshReleases` is
+  directory metadata and is not parsed by the host. It now lists 0.4.0-alpha.1+ as well.
+  Cordis 0.4 associated service keys use `:` (`remote:workspaceFiles`, `remote:desktopFiles`,
   `remote:session`); the client tries those first and falls back to dotted keys on older hosts,
   so one build covers 0.2.2 / 0.3.x / 0.4.0-alpha.1. The three `ctx.on()` subscriptions use two
   arguments only, so the 0.4.0 EventOptions change for a boolean third argument does not apply.
-- License: MIT. Runtime dependencies: none. Three small ES modules plus a prompt template, no build step.
+- 0.21.7 fix: "reveal in folder" uses `remote:desktopFiles.open({ path, action: 'reveal' })`
+  (available since 0.2.3-alpha.3, retained through 0.3.x / 0.4.x) and falls back to the legacy
+  `remote.session.openWorkspacePath` on ≤0.2.3-alpha.2 hosts. 0.4.0-alpha.1 removed
+  `session/openWorkspacePath`, so 0.21.5 could not reveal files there.
+- Verified on real hosts: DSH 0.4.0-alpha.1 (multi-pane conversation embedding, retain/release,
+  in-pane new session, hero workspace pick, graph view, `remote:workspaceFiles.read`,
+  `remote:desktopFiles.open` resolution), DSH 0.3.0-rc.5 desktop client (real message sending by
+  the user, composer clears, file-manager reveal), and 0.2.2-rc.x in earlier releases.
+- License: MIT. Runtime dependencies: none. Four small ES modules plus a prompt template, no build step.
 - Requires DSH `>= 0.2.2-rc.1`, Node `^22.19.0` or `>= 24`. DSH 0.3.0-alpha.1+ is supported: the
   plugin reads projections through `sessionQuery.observeSession` (the one face that survives 0.3.0,
   present since 0.2.2-rc.1) and uses `sessionProjections.getProjections` on 0.3.0+, falling back to
@@ -111,9 +125,15 @@ If you only run one session, you do not need this.
   0.3.0 read-face migration was checked against the published `@deepseek-ai/dsh-*@0.3.0-alpha.1`
   package sources.
 - Cost is CNY: DeepSeek's official price list, peak hours (Beijing time, Mon–Fri 09:00–12:00 and
-  14:00–18:00) at 2×; statutory holidays and weekends are off-peak all day. The 2026 State Council
-  schedule is built in; make-up workdays that fall on a Saturday/Sunday stay off-peak, because the
-  official rule keys off the day of week. Non-DeepSeek routes fall back to models.dev in USD.
+  14:00–18:00) at 2×; statutory holidays and weekends are off-peak all day. The statutory holiday
+  calendar lives in `lib/holiday-calendar.js` (data only, mirrored into `lib/client.js` by
+  `scripts/sync-calendar.mjs` and checked for drift by `test/holiday-calendar.test.mjs`), covering
+  the 2026–2027 State Council notices (2027: 国办发明电〔2026〕10号, 2026-11-05). Adding a year
+  requires one calendar entry, not a billing-core change. Make-up workdays that fall on a
+  Saturday/Sunday stay off-peak, because the official rule keys off the day of week. For years
+  outside the covered range, both the top-bar badge and cost estimates explicitly flag incomplete
+  calendar data instead of silently billing weekdays as complete. Non-DeepSeek routes fall back to
+  models.dev in USD.
 - Context occupancy uses the provider-reported prompt size, not a character-count estimate.
 - Context composition (seven parts) is computed by this plugin from session logs and anchored to the
   host's displayed total; nothing else needs to be installed for it.

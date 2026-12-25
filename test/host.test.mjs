@@ -561,6 +561,15 @@ async function main() {
     assert.equal(body.pricing.ready, false)
   })
 
+  check('pricing advertises the 2026–2027 holiday calendar coverage', () => {
+    assert.deepEqual(body.pricing.holidayCalendar, {
+      years: [2026, 2027],
+      firstYear: 2026,
+      lastYear: 2027,
+      label: '2026–2027',
+    })
+  })
+
   // The client used to carry its own COMPACT_RATIO/HEADROOM copy; it drifted
   // from the host the moment the host was fixed. One formula, one place.
   check('client consumes the compaction point instead of recomputing it', () => {
@@ -894,6 +903,44 @@ async function main() {
       assert.ok(sample, 'legacy read face must still produce values')
     })
   }
+
+  // ── 未覆盖日历年经 Host 管线透传到会话行 ─────────────────────────────────
+  // splitUsageEvents 本身有 uncoveredYears 单元测试，但 Host 若不在 LOG_SPLITS
+  // 里保留该字段，costCalendarIncomplete 会永远是 false——这里锁死整条链路。
+  await checkAsync('2028 日志的未覆盖年份从 Host 管线透传到会话行', async () => {
+    const prevEvents = persistence.events
+    const prevRevision = persistence.revision
+    const prevSize = persistence.sizeBytes
+    try {
+      persistence.events = [
+        { seq: 1, type: 'assistant/message', time: Date.UTC(2026, 10, 16, 2, 0), data: { usage: { inputTokens: 100, outputTokens: 10 } } },
+        { seq: 2, type: 'assistant/message', time: Date.UTC(2028, 0, 3, 2, 0), data: { usage: { inputTokens: 1000, outputTokens: 100 } } },
+      ]
+      persistence.sizeBytes += 512
+      const before = persistence.opens
+      persistence.revision = 'r-2028'
+      for (let i = 0; i < 60 && persistence.opens <= before; i += 1) {
+        await settle(routes)
+        if (persistence.opens > before) break
+        await new Promise(r => setTimeout(r, 30))
+      }
+      await drainLogJob()
+      let row = null
+      for (let i = 0; i < 30 && !row; i += 1) {
+        const res = await settle(routes)
+        row = res.body.sessions.find(s => (s.costUncoveredYears ?? []).includes(2028))
+        if (!row) await new Promise(r => setTimeout(r, 30))
+      }
+      assert.ok(row, 'expected a session row flagged with uncovered year 2028')
+      assert.equal(row.costCalendarIncomplete, true, 'costCalendarIncomplete must be true')
+      assert.ok(row.costUncoveredYears.includes(2028), 'uncovered year list must include 2028')
+      assert.ok(!row.costUncoveredYears.includes(2026), 'covered 2026 must not be listed')
+    } finally {
+      persistence.events = prevEvents
+      persistence.revision = prevRevision
+      persistence.sizeBytes = prevSize
+    }
+  })
 
   // ── Report ───────────────────────────────────────────────────────────────
   console.log(`\nhost.test.mjs — ${pass.length} passed, ${fail.length} failed`)

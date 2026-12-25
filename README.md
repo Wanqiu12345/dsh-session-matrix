@@ -11,7 +11,7 @@
   <a href="https://github.com/Wanqiu12345/dsh-session-matrix/actions/workflows/ci.yml"><img src="https://github.com/Wanqiu12345/dsh-session-matrix/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT"></a>
   <a href="https://dsh.market/"><img src="https://raw.githubusercontent.com/2BingLing/dsh-market/master/assets/readme/badge-listed-zh.svg" alt="DSH Market"></a>
-  <img src="https://img.shields.io/badge/DSH-0.2.2--rc.1%2B%20%2F%200.3.0-8a2be2" alt="DSH 0.2.2-rc.1+ / 0.3.0">
+  <img src="https://img.shields.io/badge/DSH-0.2.2--rc.1%2B%20%2F%200.3.x%20%2F%200.4.0--alpha.1-8a2be2" alt="DSH 0.2.2-rc.1+ / 0.3.x / 0.4.0-alpha.1">
   <img src="https://img.shields.io/badge/runtime%20deps-0-brightgreen" alt="no runtime deps">
 </p>
 
@@ -56,7 +56,7 @@
 
 ### 顶栏上的其他入口
 
-- **峰谷价提醒**：会话数左侧一个不可点的小标签——谷时绿色「谷」、峰时橙色「峰」。悬停显示当前时价、北京时间、距下一次切换还有多久，30 秒刷新一次。口径按 DeepSeek 官方价目表：工作日 09:00–12:00、14:00–18:00（北京时间）为峰时，峰时单价是谷时的 2 倍；**周末与法定节假日全天按谷时计**，调休上班不改变「这天是周六/周日」；节假日表截至 2026 年。多个窗格并行时，瞟一眼就知道现在按哪个价计费、该不该把大任务放到谷时跑。它和费用模块同一张表、同一份判定。
+- **峰谷价提醒**：会话数左侧一个不可点的小标签——谷时绿色「谷」、峰时橙色「峰」。悬停显示当前时价、北京时间、距下一次切换还有多久，30 秒刷新一次。口径按 DeepSeek 官方价目表：工作日 09:00–12:00、14:00–18:00（北京时间）为峰时，峰时单价是谷时的 2 倍；**周末与法定节假日全天按谷时计**，调休上班不改变「这天是周六/周日」；内置国务院办公厅 2026–2027 年正式放假安排（2027 按国办发明电〔2026〕10号）。日历未覆盖的年份会显示「数据不完整」提示，不会静默按普通工作日给出看似准确的费用估算。多个窗格并行时，瞟一眼就知道现在按哪个价计费、该不该把大任务放到谷时跑。它和费用模块同一张表、同一份判定。
 - **更新提示**：检测到新版本时出现 `vX ↑`，点击直接打开插件详情页（在那里点更新）；不支持该导航的旧宿主回退到 Releases 页。
 - **☆**：打开 GitHub 仓库。首次成功复制交接提示词后，会顺带提示一次「给个 Star」。
 - **更多（⋯）**：当前版本与更新状态、每日预算（人民币，超出后预估费用变黄）、复制诊断信息、再看一次新手引导。
@@ -112,10 +112,10 @@ Esc、右上角 ×、点遮罩都能关。内容按类型走最适合的渲染�
 | HTML | 无脚本沙箱，样式生效、脚本不执行 |
 | Word / Excel / PPT 等二进制 | 一句人话 + 「在原生界面打开」 |
 
-数据走宿主的 `remote.workspaceFiles`，和原生预览是**同一条端点**、同样按会话鉴权，
+数据走宿主的 `remote:workspaceFiles`（旧宿主 `remote.workspaceFiles`），和原生预览是**同一条端点**、同样按会话鉴权，
 插件不自己拼路径、不直接读盘。底栏「打开所在文件夹」调宿主的
-`remote.session.openWorkspacePath({ action: 'reveal' })`，在文件管理器里定位文件；
-需要原生整套能力（Office、超大文件）时，「在原生界面打开」会切回原生会话并把文件开进原生右栏标签页。
+`remote:desktopFiles.open({ path, action: 'reveal' })`（0.2.3-alpha.3 起；更老的宿主回退 `remote.session.openWorkspacePath`），
+在文件管理器里定位文件；需要原生整套能力（Office、超大文件）时，「在原生界面打开」会切回原生会话并把文件开进原生右栏标签页。
 
 ### 会话里的其它链接
 
@@ -235,7 +235,8 @@ DSH 每次成功压缩都会写一条 `compaction/summary` 事件（按 `compact
 | V4.1 Flash `deepseek-flash`（旧名 `deepseek-v4-flash`） | 0.02 | 1 | 4 |
 | V4 Pro `deepseek-v4-pro` | 0.15 | 4.5 | 13.5 |
 
-峰时（北京时间周一至周五 09:00–12:00、14:00–18:00）**×2**。法定节假日与周末全天按谷时计（内置国务院 2026 年放假安排；周末一律谷时，调休上班不改变判定）。节假日表截至 2026 年，2027 年安排公布后需更新内置表，否则次年元旦等落在工作日的节假日会按峰时计。
+峰时（北京时间周一至周五 09:00–12:00、14:00–18:00）**×2**。法定节假日与周末全天按谷时计（周末一律谷时，调休上班不改变判定）。节假日日历独立放在 `lib/holiday-calendar.js`，依据国务院办公厅正式通知覆盖 **2026–2027 年**（2027 按国办发明电〔2026〕10号，2026-11-05 公布），新增年份只需补一条日历数据，不改计费核心；顶栏提醒与日志分桶估算共用同一份日历。
+对尚未公布通知的年份，顶栏徽标与预估费用会显式标注「数据不完整」，不再静默按普通工作日给出看似准确的估算。
 `contextTimeline.cost` 已按峰谷分桶，直接分桶计算，不做时间推断。
 非 `deepseek` provider 回退 models.dev 美元价，按 `1 CNY = 0.15 USD` 折算。
 
@@ -310,10 +311,10 @@ dsh plugin --profile web update dsh-session-matrix@latest
 
 | 项 | 值 |
 |:--|:--|
-| DeepSeek Harness | `>= 0.2.2-rc.1`（`dsh.compatibility.dshReleases`）；**0.3.0-alpha.1+ 已适配** |
+| DeepSeek Harness | `>= 0.2.2-rc.1`（宿主门禁实际只解析 `engines.dsh`；`dsh.compatibility.dshReleases` 为目录元数据：0.2.2-rc.1+ / 0.3.0-alpha.1+ / 0.4.0-alpha.1+） |
 | Node.js | `^22.19.0` 或 `>= 24` |
-| 实测 | DSH `0.2.2-rc.x`，Windows 11；macOS 已由用户实机装用；0.3.0-alpha.1 读取面按官方包源码核对适配 |
-| 运行时依赖 | 无（三个 JS 模块 + 一个提示词模板，无构建） |
+| 实测 | DSH `0.2.2-rc.x`（Windows 11 / macOS）、`0.3.0-rc.1 / rc.5`、`0.4.0-alpha.1`（真实宿主：多窗格嵌入、新建会话、工作区切换、脉络、文件读取；桌面端 0.3.0-rc.5 由用户实测真实发消息与「打开所在文件夹」） |
+| 运行时依赖 | 无（四个 JS 模块 + 一个提示词模板，无构建） |
 | 宿主服务 | `webServer`、`sessionQuery`、`sessions`、`connection`（缺 `connection` 时接口不注册） |
 
 > **0.3.0 适配说明**：宿主把投影运行时状态拆进 SessionData 后，`sessionQuery.inspectSession` 与
@@ -321,6 +322,16 @@ dsh plugin --profile web update dsh-session-matrix@latest
 > `observeSession`（0.2.2-rc.1 起就存在，活/冷会话同一入口，宿主自带按 revision 的 prepared 缓存），
 > 投影注册表在 0.3.0+ 用新读面 `getProjections`，旧宿主仍走 `snapshot`。一份代码同时跑
 > 0.2.2–0.3.x；`capabilities.sessionReadFace` 字段可远程核对实际生效的读面。
+
+> **0.4.x 适配说明（基于 0.4.0-alpha.1 官方源码 + 真实宿主实测）**：
+> - Cordis 关联服务键由 `.` 改 `:`：读取面与 `remote:desktopFiles` 均新键优先、旧键兜底；
+> - 「打开所在文件夹」原生操作自 0.2.3-alpha.3 从 `remote.session.openWorkspacePath` 迁至
+>   `remote:desktopFiles.open({ path, action: 'reveal' })`，插件新面优先、旧宿主回退旧方法；
+> - `ctx.on()` 第三参数布尔简写改 `EventOptions`：本插件三处订阅均为两参数，不受影响；
+> - `observeSession`、`getProjections`、`sessions.retain`（含 `facets: { conversation: true }`）、
+>   `SessionProvider`、`conversation.content` 工厂（`onWorkspaceSelected`）、`uiWorkspace.connectWorkspace`
+>   在 0.4.0-alpha.1 签名不变，已在真实宿主实测通过（见 [CHANGELOG](./CHANGELOG.md) 0.21.7）；
+> - `engines.dsh` 的 `>=0.2.2-rc.1` 在宿主门禁中按 `includePrerelease` 方式放行 0.4.x。
 
 ## 安全
 
@@ -339,11 +350,11 @@ connection.fetch.register({ path: '/api/session-matrix/overview', methods: ['GET
 
 - 仅 DeepSeek 模型按人民币计价；其他 provider 走 models.dev 美元价。
 - 子代理用量按会话独立统计，不并入父会话（脉络里选中主会话时，模块按子树汇总）。
-- 法定节假日按 2026 年国务院安排内置（节假日与周末全天谷时，调休上班不改变判定；表截至 2026 年）。
+- 法定节假日按国务院办公厅正式通知内置，覆盖 2026–2027 年（节假日与周末全天谷时，调休上班不改变判定）；覆盖范围外的年份（如 2028 及以后通知尚未公布）费用估算会显式提示数据不完整。
 - 归档集合读自 `storages/workspace.json`；DSH 若调整该表结构，需同步修改读取逻辑。
 - 预览层只渲染文本、代码、Markdown、图片、PDF、HTML；Office 文档请走「在原生界面打开」。
 - 代码与围栏代码已按语言着色（与原生共用配色变量），但数学公式、Mermaid 与脚注仍按原文显示，需要渲染时请走原生预览。
-- 预览依赖宿主的 `remote.workspaceFiles`；该服务被裁掉的精简 profile 里，预览会给出可读提示而不是白屏。
+- 预览依赖宿主的 `remote:workspaceFiles`（旧宿主 `remote.workspaceFiles`）；该服务被裁掉的精简 profile 里，预览会给出可读提示而不是白屏。
 - 网址链接在插件内预览层打开，不会自动切走面板；要原生右侧栏或系统浏览器时点底部按钮。部分站点禁止 iframe 嵌入，预览会空白，这种情况请用底部按钮打开。评审 / 计划等原生标签页同样需要先点「在原生界面打开」。
 - 预览里的 Markdown 链接只放行 http(s) / mailto / dsh-resource，`javascript:` 等危险协议会被降级为不可点。
 - 代码里没有平台分支，安装与运行不依赖特定平台。
@@ -351,11 +362,13 @@ connection.fetch.register({ path: '/api/session-matrix/overview', methods: ['GET
 ## 架构
 
 ```
-lib/index.js        宿主半边    Cordis 插件，三个 JSON 路由，读投影，价格表
-lib/client.js       浏览器半边  React 面板，两个视图，交接弹窗
-lib/usage-split.js  用量拆分    token 归类与费用分桶
-lib/handoff/v1.md   交接协议    以数据形式发布
-test/*.test.mjs     契约与单元测试 98 项，不联网，伪造 DSH 上下文
+lib/index.js            宿主半边    Cordis 插件，三个 JSON 路由，读投影，价格表
+lib/client.js           浏览器半边  React 面板，两个视图，交接弹窗
+lib/usage-split.js      用量拆分    token 归类与费用分桶
+lib/holiday-calendar.js 节假日日历  2026–2027 国务院安排 + 峰谷规则（单源）
+lib/handoff/v1.md       交接协议    以数据形式发布
+scripts/sync-calendar.mjs 日历镜像   把日历数据生成进 client.js（测试防漂移）
+test/*.test.mjs         契约与单元测试 150 项 + 43 个会话分桶比对，不联网，伪造 DSH 上下文
 ```
 
 宿主不渲染，客户端不读文件；数据只走三条路由。渲染异常由面板内的错误边界接住，
@@ -364,8 +377,9 @@ test/*.test.mjs     契约与单元测试 98 项，不联网，伪造 DSH 上下
 ## 开发
 
 ```bash
-npm test            # 98 项契约与单元测试，不联网
-npm pack --dry-run  # 约 20 个文件 / 129 KB
+npm test            # 10 个测试文件 / 150 项检查（另 43 个会话比对），不联网
+npm pack --dry-run  # 查看将发布的文件清单与体积
+node scripts/sync-calendar.mjs  # 修改 lib/holiday-calendar.js 后镜像到 client.js
 ```
 
 无构建步骤；修改 `lib/client.js` 后 DSH 会热重载面板。
@@ -411,8 +425,10 @@ you paste into the right one.
 models.dev in USD at `1 CNY = 0.15 USD`. Since 0.19.3 the header carries a peak/off-peak badge showing
 the price in effect, Beijing time, and a countdown to the next switch.
 
-**Requirements** — DSH `>= 0.2.2-rc.1`, Node `^22.19` or `>= 24`, no runtime dependencies. Verified on
-Windows 11 and macOS with DSH `0.2.2-rc.x`.
+**Requirements** — DSH `>= 0.2.2-rc.1` (`engines.dsh`, admitted with prereleases; `dshReleases` metadata lists
+0.2.2-rc.1+, 0.3.0-alpha.1+, 0.4.0-alpha.1+), Node `^22.19` or `>= 24`, no runtime dependencies. Verified on
+Windows 11 and macOS with DSH `0.2.2-rc.x`, and on DSH `0.3.0-rc.1` / `0.4.0-alpha.1` real hosts for embedded panes,
+in-pane new session, workspace pick, graph and file reads; real message sending is left to a credentialed environment.
 
 **Relationship to dsh-context** — the main reference for this plugin's data model. It is optional:
 cost, composition and compaction counts are recomputed from session logs, so the panel works the same
