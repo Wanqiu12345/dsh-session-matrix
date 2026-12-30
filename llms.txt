@@ -26,10 +26,11 @@ one sidebar entry with two views:
   it (hidden on web clients). The overlay is read-only — not a file manager or editor. Math (KaTeX),
   Mermaid and footnotes are shown as source text; Office documents go through the native interface.
 
-It also implements **Agent Handoff**: a protocol-v1 prompt that makes an agent write
+It also implements **Agent Handoff**: a protocol-v1 prompt that makes an agent write its own
 `HANDOFF-<timestamp>.md` (goal, progress, key files, rejected approaches, open questions) plus a
-takeover message, so work can continue in a fresh session before compaction throws the details away.
-The button only copies — it does not send or modify any session.
+takeover message pointing at that exact file (no shared `HANDOFF-CURRENT.md` pointer, so parallel
+sessions cannot read each other's handoff), so work can continue in a fresh session before
+compaction throws the details away. The button only copies — it does not send or modify any session.
 
 ## When to use it
 
@@ -43,8 +44,8 @@ If you only run one session, you do not need this.
 ## Facts
 
 - Package: `dsh-session-matrix` (npm), display name 会话矩阵工作台 / Session Matrix.
-- Current version: 0.21.7. Published: 0.19.0, 0.19.2, 0.19.3, 0.19.4, 0.20.0, 0.21.0, 0.21.1,
-  0.21.2, 0.21.3, 0.21.4, 0.21.5, 0.21.7 (0.21.6 was folded into 0.21.7 and never published separately)
+- Current version: 0.21.8. Published: 0.19.0, 0.19.2, 0.19.3, 0.19.4, 0.20.0, 0.21.0, 0.21.1,
+  0.21.2, 0.21.3, 0.21.4, 0.21.5, 0.21.7, 0.21.8 (0.21.6 was folded into 0.21.7 and never published separately)
   (0.19.1 never released;
   its in-pane file preview shipped inside 0.19.2 — do not describe a 0.19.1 step). 0.19.4 is a
   correctness release: make-up workdays that fall on a weekend are off-peak (weekends are always
@@ -97,6 +98,9 @@ If you only run one session, you do not need this.
   longer carries the session title or a protocol version heading
   (placeholders: HANDOFF_ID/DATE; the client still replaces {{SESSION_TITLE}} for older/custom
   templates); the host template cache is mtime-aware.
+- 0.21.8 fix: handoff writes per-session `HANDOFF-<YYYYMMDD-HHmmss>.md` files directly; the shared
+  `HANDOFF-CURRENT.md` pointer is no longer created or read, and the takeover message names this
+  handoff's own absolute file path.
 - 0.21.7 also carries the 2027 holiday calendar fix (0.21.6 folded in; 29 statutory days from
   国办发明电〔2026〕10号 plus explicit incomplete-data flags for years outside 2026–2027).
 - 0.21.7 compatibility: the host gate (`packages/boot/app-boot/src/plugin-compatibility.ts` in

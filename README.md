@@ -368,7 +368,7 @@ lib/usage-split.js      用量拆分    token 归类与费用分桶
 lib/holiday-calendar.js 节假日日历  2026–2027 国务院安排 + 峰谷规则（单源）
 lib/handoff/v1.md       交接协议    以数据形式发布
 scripts/sync-calendar.mjs 日历镜像   把日历数据生成进 client.js（测试防漂移）
-test/*.test.mjs         契约与单元测试 150 项 + 43 个会话分桶比对，不联网，伪造 DSH 上下文
+test/*.test.mjs         契约与单元测试 151 项 + 43 个会话分桶比对，不联网，伪造 DSH 上下文
 ```
 
 宿主不渲染，客户端不读文件；数据只走三条路由。渲染异常由面板内的错误边界接住，
@@ -377,7 +377,7 @@ test/*.test.mjs         契约与单元测试 150 项 + 43 个会话分桶比对
 ## 开发
 
 ```bash
-npm test            # 10 个测试文件 / 150 项检查（另 43 个会话比对），不联网
+npm test            # 10 个测试文件 / 151 项检查（另 43 个会话比对），不联网
 npm pack --dry-run  # 查看将发布的文件清单与体积
 node scripts/sync-calendar.mjs  # 修改 lib/holiday-calendar.js 后镜像到 client.js
 ```

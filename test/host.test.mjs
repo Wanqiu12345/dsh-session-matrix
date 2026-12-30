@@ -415,7 +415,24 @@ async function main() {
     assert.ok(handoff.body.text.includes('<<<HANDOFF-MSG'))
     assert.ok(handoff.body.text.includes('HANDOFF-MSG>>>'))
     assert.ok(handoff.body.text.includes('已否决'), 'rejected-approaches section missing')
+    assert.ok(!handoff.body.text.includes('覆盖 `HANDOFF-CURRENT.md`'),
+      'shared HANDOFF-CURRENT.md pointer must be gone')
+    assert.ok(handoff.body.text.includes('不要创建、覆盖或更新 `HANDOFF-CURRENT.md`'),
+      'prompt must tell the old session not to touch the shared pointer')
+    assert.ok(handoff.body.text.includes('本次交接文件 `HANDOFF-{{HANDOFF_ID}}.md` 的绝对路径'),
+      'takeover message must point at this handoff\'s own timestamped file')
     assert.deepEqual(handoff.body.placeholders, ['HANDOFF_ID', 'DATE'])
+  })
+
+  check('handoff id includes seconds so same-minute handoffs cannot collide', () => {
+    const client = readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8')
+    const match = client.match(/    function handoffStamp\(when\) \{[\s\S]*?\n    \}/)
+    assert.ok(match, 'handoffStamp missing from client')
+    const handoffStamp = new Function(`${match[0]}\nreturn handoffStamp`)()
+    const a = handoffStamp(new Date(2026, 11, 30, 18, 14, 26))
+    const b = handoffStamp(new Date(2026, 11, 30, 18, 14, 27))
+    assert.equal(a, '20261230-181426')
+    assert.notEqual(a, b, 'distinct seconds must yield distinct file names')
   })
 
   const unknownVersion = await hit(routes, '/api/session-matrix/handoff', 'v=v9')
